@@ -1134,7 +1134,7 @@ MPV 配置运行 `node tests/mpv-options.test.cjs`、`node tests/mpv-options-ui.
 
 运行`node tests/srt-link-style.test.cjs`、`node tests/srt-link-style-ui.test.cjs`和全部已有SRT专项，再执行协议、完整回归与`./scripts/build.sh`。预期独立采集实际Android Html.fromHtml及固定Media3 SubripParser/SubtitlePainter，按UTF-16核对文字、颜色、下划线和强调；区分原始物理行与预处理HTML，不由Harmony生成期望。
 
-覆盖空/无值/缺失href、引号与未加引号属性、直接及间接嵌套、跨标签闭合、块边界、限定名称、异常小于号、编码和emoji。验证前景颜色关闭次序、透明ARGB 0不回退为用户前景、地址不进入字幕模型、在线同文字实时变化、定位/重叠/seek结束边界、原始离线缓存无HTTP冷读，以及64层/4096片段预算两侧。
+按 UTF-16 单元对照直接或隔层出现的 `ins`、`del`、`style` 和无地址锚点。检查插入文字恢复可见、删除线、外层背景和后续独立链接。覆盖空/无值/缺失href、引号与未加引号属性、直接及间接嵌套、跨标签闭合、块边界、限定名称、异常小于号、编码和emoji。验证前景颜色关闭次序、透明ARGB 0不回退为用户前景、地址不进入字幕模型、在线同文字实时变化、定位/重叠/seek结束边界、原始离线缓存无HTTP冷读，以及64层/4096片段预算两侧。
 
 SDK编译UI分别核对普通Span、段落原生请求、定位、Player、PiP重建与同文字栅格刷新；不能假设所有颜色/下划线都会进入原生位图路径。实际Harmony分别验证Span与原生栅格的透明前景、可见颜色和下划线，以及字体/阴影/背景/段落组合；主窗口/PiP采集同文字切换、跳转、空档、字幕关闭、PIN和冷启动离线证据。绑定源码、输入、HAP与原始截图/RGBA；物理API12/15、真实Jellyfin和未覆盖的TagSoup保持独立验收。
 

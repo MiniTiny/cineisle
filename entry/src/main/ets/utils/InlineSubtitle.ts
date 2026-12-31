@@ -460,6 +460,13 @@ export function inlineSubtitle(value: string): SubtitleContent {
       if (value === 'start' || value === 'center' || value === 'end') { alignment = value; }
     }
     if (alignment) { paragraphAlignments.push(new SubtitleParagraphSpan(textUnits, textUnits, alignment)); }
+    // Android Html leaves a missing-href marker above all pending link marks.
+    // Already painted spans and links opened later are independent of it.
+    if (name === 'a' && !attributes.hasHref) {
+      for (const pending of styleFrames) {
+        if (pending.tag === 'a') { pending.linkStart = undefined; }
+      }
+    }
     const linkStart = name === 'a' && attributes.hasHref ? pieces.length : undefined;
     if (structure) { ++knownStructures; if (structure.noForce) { ++noForceContainers; } }
     else if (container) { ++genericContainers; }
@@ -602,20 +609,11 @@ export function inlineSubtitle(value: string): SubtitleContent {
       const anchor = name === 'a';
       const unknownRoot = first && subtitleHtmlUnknown(name);
       if (!closing && (name === 'script' || name === 'style')) {
-          if (name === 'style') {
-            // Unlike script, style is outside an anchor's legacy content model.
-            for (let j = stack.length - 1; j > 0; j--) {
-              if (stack[j].tag === 'a' && !stack[j].qualifiedTag) {
-                const restart = suspendInline(j + 1);
-                closeTo(j); restartInline(restart); break;
-              }
-            }
-          }
-          rawElement = name;
-          // Empty raw elements leave the legacy scanner in raw mode until its first end tag.
-          rawSelfClosing = selfClosing && tag.endsWith('/>');
-          rawLess = false;
-        }
+        rawElement = name;
+        // Empty raw elements leave the legacy scanner in raw mode until its first end tag.
+        rawSelfClosing = selfClosing && tag.endsWith('/>');
+        rawLess = false;
+      }
       const structural = subtitleHtmlStructure(name);
       if (structural) {
         if (closing) { closeStructural(name); }
@@ -630,7 +628,11 @@ export function inlineSubtitle(value: string): SubtitleContent {
         }
         return;
       }
-      const inStructure = structuralContext() || name === 'ul' || name === 'li';
+      // Only the immediate parent decides whether an anchor needs closing.
+      // A formatting child may itself admit another anchor, style, ins or del.
+      const parent = stack[stack.length - 1];
+      const directAnchor = !closing && parent.tag === 'a' && !parent.qualifiedTag;
+      const inStructure = structuralContext() || directAnchor || name === 'ul' || name === 'li';
       if (inStructure && closing) { closeStructural(name); return; }
       if (inStructure) { rectifyStructure(name); }
       const formatting = heading || anchor || ['b', 'strong', 'i', 'em', 'cite', 'dfn', 'tt', 'u', 'font', 'span', 'p', 'div', 'ul', 'li', 'blockquote', 'big', 'small', 's', 'del', 'strike', 'sup', 'sub'].includes(name);
@@ -653,10 +655,6 @@ export function inlineSubtitle(value: string): SubtitleContent {
             }
           }
         } else {
-            if (anchor && stack[stack.length - 1].tag === 'a' && !stack[stack.length - 1].qualifiedTag) {
-              // A direct child anchor closes its parent; intervening phrasing elements admit nesting.
-              closeTo(stack.length - 1);
-            }
           // Structured input already chose its owner in rectifyStructure.
           // A second ancestor scan would close even a containing heading or
           // list item across an intervening element that accepts this block.
