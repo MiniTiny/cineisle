@@ -114,6 +114,106 @@ for (const mode of ['episode', 'version', 'new route', 'final close', 'new open'
     assert.deepEqual(keys(r), defaults);
   });
 }
+const external = (Index, Language, DisplayTitle = 'Captions', Codec = 'subrip') =>
+  ({ Index, Language, DisplayTitle, Codec, Type: 'Subtitle', IsExternal: true });
+test('a second description of the same server track cannot steal the preferred language', async () => {
+  const r = setup(), reads = [];
+  r.prefs.subtitleLanguage = 'sv';
+  const streams = [external(20, 'fra'), external(20, 'swe', 'Wrong', 'webvtt'), external(21, 'swe')];
+  r.route.sources[0].MediaStreams = streams;
+  r.c.client.subtitle = async (id, source, index, options, format) => {
+    reads.push([source, index, format]);
+    return cue(index === 21 ? 'Swedish' : 'French');
+  };
+  await start(r);
+  h.nativePlayers[0].emit('timeUpdate', 1500);
+  assert.deepEqual(reads, [['source-a', 21, 'srt']]);
+  assert.equal(r.values.subtitleKey, 'server:21');
+  assert.equal(r.values.subtitle, 'Swedish');
+  assert.deepEqual(r.values.subtitles.filter(t => t.remote).map(t => [t.key, t.language, t.format]),
+    [['server:20', 'fra', 'srt'], ['server:21', 'swe', 'srt']]);
+  assert.equal(streams.length, 3);
+  await r.c.selectSubtitle('server:20');
+  assert.equal(r.values.subtitle, 'French');
+  assert.deepEqual(reads[1], ['source-a', 20, 'srt']);
+});
+test('an exact repeat contributes one option and one request, distinct same-name tracks remain selectable', async () => {
+  const r = setup(), reads = [];
+  r.route.sources[0].MediaStreams = [external(12, 'fra'), external(15, 'fra'), external(12, 'fra')];
+  r.c.client.subtitle = async (id, source, index) => { reads.push(index); return cue('Track ' + index); };
+  await start(r);
+  assert.deepEqual(r.values.subtitles.map(t => t.key), ['native:12', 'server:12', 'server:15']);
+  for (const key of ['server:12', 'server:15', 'native:12', '']) {
+    await r.c.selectSubtitle(key);
+    assert.equal(r.values.subtitleKey, key);
+  }
+  assert.deepEqual(reads, [12, 15]);
+  assert.deepEqual(r.values.errors, []);
+});
+test('nontext entries do not reserve indices and language matches stay scoped to the active source', async () => {
+  const r = setup(), reads = [];
+  r.prefs.subtitleLanguage = 'sv';
+  r.route.sources[0].MediaStreams = [external(0, 'swe', 'Image', 'hdmv_pgs_subtitle'),
+    external(0, 'swe'), external(0, 'fra')];
+  r.route.sources[1].MediaStreams = [external(0, 'fra'), external(1, 'swe')];
+  r.c.client.subtitle = async (id, source, index) => { reads.push([source, index]); return cue(source); };
+  await start(r);
+  assert.equal(r.values.subtitleKey, 'server:0');
+  const next = Object.assign(h.route(r.route.item, 'source-b'), { sources: r.route.sources });
+  await r.c.open(next, '456');
+  await h.settle();
+  assert.equal(r.values.subtitleKey, 'server:1');
+  assert.deepEqual(reads, [['source-a', 0], ['source-b', 1]]);
+  assert.deepEqual(r.values.subtitles.filter(t => t.remote).map(t => t.language), ['fra', 'swe']);
+});
+test('repeated native indices cannot add false language matches to audio or subtitles', async () => {
+  const r = setup(), n = new h.NativePlayer();
+  n.tracks.push({ track_index: 8, track_type: 0, language: 'swe' },
+    { track_index: 12, track_type: 2, language: 'swe' },
+    { track_index: 13, track_type: 0, language: 'swe' },
+    { track_index: 14, track_type: 2, language: 'swe' });
+  h.nativeQueue.push(n);
+  Object.assign(r.prefs, { audioLanguage: 'sv', subtitleLanguage: 'sv' });
+  await start(r);
+  assert.deepEqual(keys(r), ['native:13', 'native:14']);
+  assert.deepEqual(r.values.audio.map(t => t.index), [5, 8, 13]);
+  assert.deepEqual(r.values.subtitles.filter(t => !t.remote).map(t => t.index), [12, 14]);
+  assert.ok(!n.calls.some(call => call[0] === 'select' && [8, 12].includes(call[1])));
+});
+test('negative native indices cannot make a requested language appear available', async () => {
+  const r = setup(), n = new h.NativePlayer();
+  n.tracks.push({ track_index: -1, track_type: 0, language: 'swe' },
+    { track_index: -2, track_type: 2, language: 'swe' });
+  h.nativeQueue.push(n);
+  Object.assign(r.prefs, { audioLanguage: 'sv', subtitleLanguage: 'sv' });
+  await start(r);
+  assert.deepEqual(keys(r), defaults);
+  assert.ok([...r.values.audio, ...r.values.subtitles].every(t => t.index >= 0));
+  assert.deepEqual(r.values.errors, []);
+});
+test('a manual choice made while ambiguous does not become a sticky override when the duplicate disappears', async () => {
+  const r = setup(), n = new h.NativePlayer();
+  n.tracks.push({ ...n.tracks.find(t => t.track_index === 8) });
+  h.nativeQueue.push(n);
+  const streams = r.route.sources[0].MediaStreams;
+  streams.push({ ...streams.find(t => t.Index === 20) });
+  await start(r);
+  await choose(r);
+  streams.pop();
+  await rebuild(r);
+  assert.deepEqual(keys(r), defaults);
+});
+test('one repeated index does not block recovery of unrelated unique choices', async () => {
+  const r = setup(), n = new h.NativePlayer();
+  n.tracks.push({ ...n.tracks[0] });
+  h.nativeQueue.push(n);
+  const streams = r.route.sources[0].MediaStreams;
+  streams.push(external(33, 'fra'), external(33, 'eng'));
+  await start(r);
+  await choose(r);
+  await rebuild(r);
+  assert.deepEqual(keys(r), selected);
+});
 for (const mode of ['missing', 'duplicate', 'language', 'title', 'codec']) {
   test('a missing or incompatible track falls back to current preferences, ' + mode, async () => {
     const r = setup();
