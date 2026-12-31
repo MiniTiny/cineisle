@@ -208,6 +208,8 @@ struct Index {
   private homeScroller: Scroller = new Scroller();
   private readonly homeWindows: Map<string, string> = new Map<string, string>();
   private homeReturn?: HomeReturn;
+  private homeTabReturn?: HomeReturn;
+  private homeFirst: number = 0;
   private restoringHome?: HomeReturn;
   private stopHomeRestore?: () => void;
   @State downloads: DownloadRecord[] = [];
@@ -1155,9 +1157,13 @@ struct Index {
     if (home && home.current()) {
       this.cancelHomeRestore();
       this.restoringHome = home;
+    } else if (this.homeTabReturn && (this.tab !== MainTab.Home || this.mode || this.searchExpanded)) {
+      // Reads in another tab must not discard the horizontal windows of the suspended home list.
+      this.cancelHomeRestore();
     } else {
       this.clearHomePosition();
     }
+    this.homeFirst = 0;
     this.takeBrowseReturn();
     this.invalidateRemoval();
     this.catalogDialog.dismiss?.();
@@ -1345,6 +1351,7 @@ struct Index {
       this.libraries.some((library: MediaItem) => library.Id === this.parentId);
     const directoryId = returning ? this.parentId : '';
     if (index !== this.tab) {
+      this.saveHomeTab();
       this.logoutDialog.dismiss?.();
       ++this.logoutRevision;
     }
@@ -1354,7 +1361,7 @@ struct Index {
     this.collectionType = '';
     this.items = []; this.resume = []; this.homeSections = []; this.libraries = []; this.actors = []; this.downloads = [];
     this.sectionTitle = ''; this.total = 0; this.usingCache = false;
-    this.load();
+    this.load(false, false, undefined, index === MainTab.Home ? this.takeHomeTab() : undefined);
     // A new read cancels prior scroll requests. Bind this return to the new directory visit.
     this.directoryTarget = directoryId;
   }
@@ -1527,15 +1534,45 @@ struct Index {
   }
 
   private rememberHome(section: HomeSection, item: MediaItem, client: JellyfinClient): HomeReturn {
-    const shelf = this.homeShelfKey(section);
+    this.homeWindows.set(this.homeShelfKey(section), this.mediaPositionKey(item));
+    return this.homePosition(this.homeSections.indexOf(section), client);
+  }
+
+  private homeIndex(version: number): (first: number) => void {
+    return (first: number): void => {
+      if (version === this.generation && this.tab === MainTab.Home && !this.mode && !this.searchExpanded) {
+        this.homeFirst = first;
+      }
+    };
+  }
+
+  private saveHomeTab(): void {
+    const client = this.sessionClient;
+    if (!client || !this.homeActionCurrent(this.generation, client) || this.searchOnly || this.homeError ||
+      (!this.homeSections.length && !this.restoringHome)) { return; }
+    // Switching away before layout should retain the pending target, not the loading placeholder.
+    this.homeTabReturn = this.restoringHome ?? this.homePosition(this.homeFirst - this.homeRow(0), client);
+    this.cancelHomeRestore();
+  }
+
+  private takeHomeTab(): HomeReturn | undefined {
+    const saved = this.homeTabReturn;
+    this.homeTabReturn = undefined;
+    return saved;
+  }
+
+  private homePosition(index: number, client: JellyfinClient): HomeReturn {
+    const section = this.homeSections[index];
+    const shelf = section ? this.homeShelfKey(section) : '';
     const store = AppService.experience;
     const matches = captureSessionIdentity(client.session);
     const current = (): boolean => this.homeActionCurrent(this.generation, client) && store === AppService.experience &&
       matches(client.session) && !this.searchOnly;
-    this.homeWindows.set(shelf, this.mediaPositionKey(item));
     const saved: HomeReturn = { shelf: shelf, current: current, hidden: false };
+    // No shelf at the top. Keep shortcuts, status and offline controls in view.
+    if (!section) { return saved; }
     try {
-      const rect = this.homeScroller.getItemRect(this.homeRow(this.homeSections.indexOf(section)));
+      const rect = this.homeScroller.getItemRect(this.homeRow(index));
       if (rect.height > 0 && Number.isFinite(rect.y)) { saved.offset = homeListTopPadding - rect.y; }
     } catch (_) {
       // Detached lists still have a section identity.
@@ -1551,11 +1588,15 @@ struct Index {
   private clearHomePosition(): void {
     this.cancelHomeRestore();
     this.homeReturn = undefined;
+    this.homeTabReturn = undefined;
+    this.homeFirst = 0;
     this.homeWindows.clear();
   }
 
   private restoreHomeAfterLayout(saved: HomeReturn, version: number, client: JellyfinClient): void {
     if (!saved.current() || this.homeError || !this.homeSections.length) { this.clearHomePosition(); return; }
+    if (!saved.shelf) { this.cancelHomeRestore(); return; }
+    this.restoringHome = saved;
     // Wait for the last request and the removal of the loading row before counting visible rows.
     const observer = this.getUIContext().getUIObserver();
     const restore = (): void => {
@@ -1855,6 +1896,7 @@ struct Index {
   }
 
   private openLibrary(section: HomeSection): void {
+    this.saveHomeTab();
     const type = section.collectionType ?? this.libraries.find((library: MediaItem) => library.Id === section.libraryId)?.CollectionType ?? '';
     this.enterLibrary(section.libraryId, section.name, type);
   }
@@ -2598,6 +2640,7 @@ struct Index {
   }
   private toggleSearch(): void {
     if (!this.searchAllowed()) { return; }
+    if (!this.searchExpanded) { this.saveHomeTab(); }
     this.clearQuickPlay();
     this.pulling = false;
     this.searchExpanded = !this.searchExpanded;
@@ -2607,6 +2650,10 @@ struct Index {
     } else {
       this.cancelSearchFocus();
       ++this.searchRevision;
+      if (this.tab === MainTab.Home && this.sessionClient) {
+        const saved = this.takeHomeTab();
+        if (saved) { this.restoreHomeAfterLayout(saved, this.generation, this.sessionClient); }
+      }
     }
   }
   private editSearch(visit: number): void {
@@ -3069,6 +3116,7 @@ struct Index {
         BrandState({ label: $r('app.string.no_items'), icon: $r('app.media.nav_home_active') })
       } }
     }.width('100%').height('100%').padding({ top: homeListTopPadding, bottom: 16 }).scrollBar(BarState.Off)
+      .onScrollIndex(this.homeIndex(this.generation))
       .onScrollStart(() => this.cancelHomeRestore())
   }
 

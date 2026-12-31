@@ -46,7 +46,14 @@ async function fixture() {
   }
   function back() { p.onPageHide(); p.onPageShow(); return loading; }
   function layout() { [...layouts].forEach(fn => fn()); }
-  return { p, client, calls, layouts, routes, data, draw, open, back, layout, ui };
+  function tab(name) {
+    draw();
+    const button = flat(ui.roots).find(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'app.string.tab_' + name);
+    assert.ok(button, name);
+    button.attrs.onClick[0]();
+    return loading;
+  }
+  return { p, client, calls, layouts, routes, data, draw, open, back, layout, ui, tab, pending: () => loading };
 }
 test('selected shelf follows a moved title and independent horizontal windows survive', async () => {
   const f = await fixture();
@@ -170,6 +177,159 @@ test('failed route and authorization failure do not leave an active return', asy
   await f.back();
   assert.equal(f.layouts.size, 0);
   assert.equal(f.p.homeSections.length, 0);
+});
+function browse(f, first = 3) {
+  const lists = f.draw();
+  lists[0].attrs.onScrollIndex[0](first, 3);
+  for (const [list, index] of [[lists[1], 4], [lists[3], 7]]) {
+    list.attrs.onScrollStart[0]();
+    list.attrs.onScrollIndex[0](index, index + 2);
+    list.attrs.onScrollStop[0]();
+  }
+}
+test('bottom tabs follow the same shelf and horizontal works through a fresh load', async () => {
+  const f = await fixture();
+  browse(f);
+  await f.tab('more');
+  assert.equal(f.p.tab, 4);
+  f.data.order.reverse();
+  f.data.b.splice(2, 0, f.data.b.splice(7, 1)[0]);
+  f.data.b[2].Name = 'Moved';
+  await f.tab('home');
+  assert.equal(f.p.tab, 1);
+  const lists = f.draw();
+  assert.equal(lists[2].args[0].initialIndex, 2);
+  assert.equal(lists[1].args[0].initialIndex, 4);
+  assert.equal(lists[3].args[0].initialIndex, 0);
+  assert.equal(f.p.homeSections[1].items[2].Name, 'Moved');
+  f.layout(); f.layout();
+  assert.deepEqual(f.calls[0], ['rect', 3]);
+  assert.deepEqual(f.calls[1].slice(0, 4), ['row', 2, false, 'start']);
+  assert.equal(f.calls[1][4].extraOffset.value, -40);
+  assert.equal(f.calls.length, 2);
+  await f.tab('home');
+  f.layout();
+  assert.equal(f.calls.length, 2);
+  assert.equal(f.draw()[1].args[0].initialIndex, 0);
+});
+test('switching across several tabs and refreshing elsewhere keeps the original home position', async () => {
+  const f = await fixture();
+  browse(f);
+  await f.tab('more');
+  await f.p.load();
+  await f.tab('actors');
+  await f.tab('home');
+  f.layout();
+  assert.equal(f.draw()[3].args[0].initialIndex, 7);
+  assert.equal(f.calls.at(-1)[1], 3);
+  assert.equal(f.calls.at(-1)[0], 'row');
+});
+test('home view all and return via the home button retains the shelf', async () => {
+  const f = await fixture();
+  browse(f);
+  f.client.items = async () => ({ Items: [], TotalRecordCount: 0 });
+  f.p.homeLibrary('library-b')();
+  await f.pending();
+  assert.equal(f.p.parentId, 'b');
+  await f.tab('home');
+  f.layout();
+  assert.equal(f.draw()[3].args[0].initialIndex, 7);
+  assert.equal(f.calls.at(-1)[0], 'row');
+});
+test('closing the home search form returns to the scrolled shelf', async () => {
+  const f = await fixture();
+  browse(f);
+  f.p.toggleSearch();
+  assert.equal(f.p.searchExpanded, true);
+  f.p.closeSearch();
+  await f.pending();
+  f.layout();
+  assert.equal(f.draw()[3].args[0].initialIndex, 7);
+  assert.equal(f.calls.at(-1)[0], 'row');
+});
+test('toggling the home search header back restores the shelf without another load', async () => {
+  const f = await fixture();
+  browse(f);
+  const current = f.p.generation;
+  f.p.toggleSearch(); f.p.toggleSearch();
+  f.layout();
+  assert.equal(f.p.generation, current);
+  assert.equal(f.draw()[3].args[0].initialIndex, 7);
+  assert.deepEqual(f.calls.at(-1).slice(0, 2), ['row', 3]);
+});
+test('a late scroll index from the previous tab visit cannot move the new one', async () => {
+  const f = await fixture();
+  const old = f.draw()[0].attrs.onScrollIndex[0];
+  await f.tab('more');
+  await f.tab('home');
+  browse(f, 2);
+  old(1, 2);
+  await f.tab('more');
+  await f.tab('home');
+  f.layout();
+  assert.deepEqual(f.calls.at(-1).slice(0, 2), ['row', 2]);
+});
+test('a missing shelf never restores an unrelated row on tab return', async () => {
+  const f = await fixture();
+  browse(f);
+  await f.tab('more');
+  f.data.order = ['a'];
+  await f.tab('home');
+  f.layout();
+  assert.deepEqual(f.calls, [['rect', 3]]);
+  assert.equal(f.draw()[2].args[0].initialIndex, 0);
+});
+test('the menu at the top stays visible after a horizontal swipe and tab change', async () => {
+  const f = await fixture();
+  browse(f, 0);
+  await f.tab('more');
+  await f.tab('home');
+  f.layout();
+  assert.equal(f.draw()[1].args[0].initialIndex, 4);
+  assert.equal(f.calls.some(c => c[0] === 'row'), false);
+});
+test('a delayed tab reload respects user scrolling before completion', async () => {
+  const f = await fixture(), gate = h.deferred();
+  browse(f);
+  await f.tab('more');
+  f.client.latest = id => id === 'b' ? gate.promise : Promise.resolve(f.data[id]);
+  const pending = f.tab('home');
+  await new Promise(setImmediate);
+  assert.equal(f.p.busy, true);
+  f.draw()[0].attrs.onScrollStart[0]();
+  gate.resolve(f.data.b);
+  await pending;
+  f.layout();
+  assert.deepEqual(f.calls, [['rect', 3]]);
+});
+test('a rapid second departure retains the pending shelf and rejects the old layout callback', async () => {
+  const f = await fixture();
+  browse(f);
+  await f.tab('more');
+  await f.tab('home');
+  const [old] = f.layouts;
+  await f.tab('more');
+  old();
+  assert.equal(f.layouts.size, 0);
+  await f.tab('home');
+  f.layout();
+  assert.deepEqual(f.calls.map(c => c.slice(0, 2)), [['rect', 3], ['row', 3]]);
+});
+for (const change of ['identity', 'lock', 'dispose', 'reset']) test('discard saved home tab position on ' + change, async () => {
+  const f = await fixture();
+  browse(f);
+  await f.tab('more');
+  if (change === 'identity') f.client.session.userId = 'other';
+  if (change === 'lock') {
+    f.p.locked = true; f.p.catalogUpdated(); f.p.locked = false;
+  }
+  if (change === 'dispose') f.p.aboutToDisappear();
+  if (change === 'reset') f.p.resetAccountState();
+  f.p.switchTab(1);
+  await f.pending();
+  f.layout();
+  assert.equal(f.calls.some(c => c[0] === 'row'), false);
+  assert.equal(f.draw()[1].args[0].initialIndex, 0);
 });
 (async () => {
   for (const { name, run } of tests) {
