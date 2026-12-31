@@ -29,7 +29,7 @@ async function page(mode, scale = 1, remembered = true) {
   const scoped = mode !== 'manager';
   const accounts = (await store.list()).filter(u => mode === 'user' ? u.serverId === 'server' : mode !== 'address');
   const servers = (await store.servers()).filter(s => mode === 'user' || mode === 'address' ? s.id === 'server' : true);
-  const routes = [], router = { replaceUrl: async r => routes.push(r.url), clear: () => routes.push('clear') };
+  const routes = [], router = { back: () => routes.push('back'), replaceUrl: async r => routes.push(r.url), clear: () => routes.push('clear') };
   const f = render('Accounts', {
     strings: { text: (k,...args) => [k,...args].join(' '), errorText: e => e.message },
     appService: app, sessionStore: store, appLock: lock, addressClient: owner, visible: true, locked: false, accounts, servers,
@@ -61,6 +61,91 @@ function untouched(f) {
   assert.equal(h.requests.length, 0);
   assert.deepEqual(snapshot(), f.before);
 }
+function redraw(f) { f.roots.length = 0; f.view.initialRender(); }
+const press = (f, label) => button(f, label).attrs.onClick[0]();
+const add = { user: 'add_server_user', address: 'add_server_address', server: 'add_server' };
+for (const mode of ['user', 'address', 'server']) {
+  for (const via of ['system', 'header']) test(mode + ' ' + via + ' back returns from form to its list before leaving settings', async () => {
+    const f = await page(mode, via === 'system' ? 1 : 2);
+    await press(f, add[mode]); redraw(f);
+    assert.equal(f.view.adding, true);
+    if (mode === 'user') { f.view.username = 'draft'; f.view.password = 'fixture'; }
+    else { f.view.server = 'https://draft.invalid'; }
+    f.view.message = 'old';
+    if (via === 'system') assert.equal(f.view.onBackPress(), true);
+    else await press(f, 'back');
+    await settle(); redraw(f);
+    assert.equal(f.view.adding, false);
+    assert.equal(f.view.username + f.view.password + f.view.server + f.view.message, '');
+    assert.ok(f.header(title[mode]));
+    assert.equal(f.view.onBackPress(), false);
+    untouched(f);
+    await press(f, 'back');
+    assert.deepEqual(f.routes, ['back']);
+  });
+}
+test('closed user form cannot populate, submit or close a later visit', async () => {
+  const f = await page('user');
+  await press(f, add.user); redraw(f);
+  const picker = f.childViews.findLast(v => v.constructor.name === 'PublicUserPicker');
+  const password = flat(f.roots).filter(n => n.type === 'TextInput').at(-1);
+  const close = button(f, 'saved_accounts').attrs.onClick[0];
+  await close(); redraw(f);
+  await press(f, add.user); redraw(f);
+  f.view.username = 'new';
+  picker.onSelect('stale'); picker.onQuickConnect(true);
+  password.attrs.onChange[0]('old');
+  password.attrs.onSubmit[0](password.attrs.enterKeyType[0]);
+  await close(); await settle();
+  assert.equal(f.view.adding, true);
+  assert.equal(f.view.username, 'new');
+  assert.equal(f.view.password, '');
+  assert.equal(f.view.quickAvailable, undefined);
+  untouched(f);
+});
+test('user back cancels pairing before dismissing the login and keeps the manager independent', async () => {
+  const f = await page('user');
+  await press(f, add.user); redraw(f);
+  f.view.quickCode = '123456'; f.view.username = 'draft';
+  await press(f, 'back');
+  assert.equal(f.view.quickCode, '');
+  assert.equal(f.view.adding, true);
+  assert.equal(f.view.username, 'draft');
+  assert.equal(f.view.onBackPress(), true);
+  assert.equal(f.view.adding, false);
+  untouched(f);
+  const manager = await page('manager');
+  await press(manager, 'add_account_server');
+  assert.equal(manager.view.onBackPress(), false);
+  await press(manager, 'back');
+  assert.deepEqual(manager.routes, ['back']);
+});
+for (const mode of ['user', 'address', 'server']) test(mode + ' back invalidates an in-flight form before a new visit', async () => {
+  const f = await page(mode);
+  await press(f, add[mode]); redraw(f);
+  const method = mode === 'user' ? 'login' : 'addServerAddress', original = app[method];
+  let allowed, reject;
+  app[method] = (...args) => new Promise((_, fail) => {
+    allowed = args[mode === 'user' ? 3 : 2]; reject = fail;
+  });
+  try {
+    if (mode === 'user') f.view.username = 'draft';
+    else f.view.server = 'https://draft.invalid';
+    const pending = mode === 'user' ? f.view.login() : f.view.saveServer();
+    assert.equal(allowed(), true);
+    assert.equal(f.view.onBackPress(), true);
+    assert.equal(allowed(), false);
+    await settle(); redraw(f);
+    await press(f, add[mode]);
+    f.view.message = 'new visit';
+    reject(Error('late failure')); await pending;
+    assert.equal(allowed(), false);
+    assert.equal(f.view.adding, true);
+    assert.equal(f.view.message, 'new visit');
+    assert.equal(f.view.busy, false);
+    untouched(f);
+  } finally { app[method] = original; }
+});
 for (const mode of modes) {
   test(mode + ' tap checks the chosen endpoint and user before going home', async () => {
     const f = await page(mode);
