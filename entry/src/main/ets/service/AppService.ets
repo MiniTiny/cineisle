@@ -862,9 +862,9 @@ export class AppService {
   }
 
   private static async resumeEpisode(seriesId: string, resume: MediaItem, read: PlaybackLookup,
-    allowAdvance: boolean = true): Promise<MediaItem | undefined> {
+    allowAdvance: boolean = true, catalog: MediaItem[] = []): Promise<MediaItem | undefined> {
     if (resume.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
-    const episodes = await AppService.seriesEpisodes(seriesId, resume, [], read);
+    const episodes = await AppService.seriesEpisodes(seriesId, resume, catalog, read);
     read.checkRead();
     const first = episodes[0];
     if (!first) { return undefined; }
@@ -906,6 +906,28 @@ export class AppService {
     return firstEpisode(AppService.offlinePlaybackEpisodes(items), seriesId, seasonId);
   }
 
+  private static downloadedStart(parent: MediaItem, seriesId: string, seasonId: string, resume: MediaItem | undefined,
+    sourceId: string, failure: Error): PlaybackRoute {
+    const items = CachedCatalog.items(AppService.snapshot, AppService.experience?.snapshot());
+    const current = offlineCatalogItem(items, parent.Id, parent.Type);
+    if (current?.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
+    if (seasonId && current?.SeriesId && !MediaIdentity.same(current.SeriesId, seriesId)) { throw failure; }
+
+    // A live NextUp (including an empty result) supersedes any cached recommendation.
+    const episodes = AppService.offlinePlaybackEpisodes(items);
+    const local = resume ? episodes.find((row: MediaItem) => MediaIdentity.same(row.Id, resume.Id) &&
+      MediaIdentity.same(row.SeriesId, seriesId) && MediaIdentity.same(row.SeasonId, resume.SeasonId)) :
+      firstEpisode(episodes, seriesId, seasonId);
+    if (!local || resume?.MissingEpisode === true) { throw failure; }
+    if (local.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
+    const record = AppService.playbackFile(local, sourceId);
+    if (!record || !MediaIdentity.same(record.item.SeriesId, seriesId) ||
+      !MediaIdentity.same(record.item.SeasonId, local.SeasonId)) { throw failure; }
+    const route = AppService.filePlayback(record, resume?.UserData ? resume : local);
+    route.onlineEpisodeQueue = true;
+    return route;
+  }
+
   static async detailPlayback(item: MediaItem, sourceId: string = '', offline: boolean = false, restart: boolean = false, downloadPath: string = '',
     visit?: ClientRead): Promise<PlaybackRoute> {
     const read = PlaybackLookup.begin(visit);
@@ -942,11 +964,20 @@ export class AppService {
       const seasonId = item.Type === 'Season' ? item.Id : '';
       if (offline) {
         episode = AppService.offlineStart(item, seriesId, seasonId);
-      } else if (episode) {
-        episode = await AppService.resumeEpisode(seriesId, episode, read);
       } else {
-        const start = item.Type === 'Season' ? item : undefined;
-        episode = firstEpisode(await AppService.seriesEpisodes(seriesId, start, [], read), seriesId, seasonId);
+        const catalog: MediaItem[] = [];
+        try {
+          const start = item.Type === 'Season' ? item : undefined;
+          episode = episode ? await AppService.resumeEpisode(seriesId, episode, read, true, catalog) :
+            firstEpisode(await AppService.seriesEpisodes(seriesId, start, catalog, read), seriesId, seasonId);
+        } catch (e) {
+          read.checkRead();
+          const error = e as Error;
+          if (downloadPath || catalog.length || !NetworkPolicy.cacheAllowed() || !mediaReadConnectionFailure(error)) { throw error; }
+          if (AppService.experience?.snapshot().offline) { throw new Error('offline_mode_enabled'); }
+          const route = AppService.downloadedStart(item, seriesId, seasonId, episode, sourceId, error);
+          return AppService.playbackStart(route, restart);
+        }
       }
       read.checkRead();
       if (!episode) { throw new Error('no_playable_episode'); }
