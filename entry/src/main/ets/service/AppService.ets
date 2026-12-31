@@ -21,7 +21,7 @@ import fs from '@ohos.file.fs';
 import fileUri from '@ohos.file.fileuri';
 import { Session, DownloadRecord, DownloadSubtitle, EpisodeQueuePage, LibraryMembership, LibrarySnapshot, MediaItem, MediaSource, PlaybackRoute, QueryParam } from '../model/Models';
 import { rankActors } from '../utils/Protocol';
-import { ClientRead, JellyfinClient } from './JellyfinClient';
+import { ClientRead, JellyfinClient, PlaybackReportDeferred } from './JellyfinClient';
 import { AppLock } from './AppLock';
 import { PosterCache } from './PosterCache';
 import { NetworkPreferences } from './NetworkPreferences';
@@ -2040,6 +2040,8 @@ export class AppService {
     // Write only the compact position under the account lock. Never rewrite a full catalog on a five-second timer.
     const revision = AppService.nextEditRevision();
     const saved: OnlineCheckpoint = { id: item.Id, ticks: ticks, revision: revision };
+    // A previous request may still own the report queue when this process exits.
+    if (NetworkPolicy.cacheRequired()) { saved.recovery = ProgressRecovery.Retry; }
     local.changeExperience((state: ExperienceState) => {
       const live = onlinePositions(state).filter((p: PlaybackPoint) => !MediaIdentity.same(p.id, item.Id));
       live.push(saved); state.onlineProgress = live;
@@ -2170,6 +2172,10 @@ export class AppService {
     } catch (e) {
       if (current()) {
         const error = e as Error;
+        if (error instanceof PlaybackReportDeferred) {
+          local.recordProgressResult(id, revision, ProgressRecovery.Retry);
+          return;
+        }
         if (authorizationFailure(error)) { local.recordProgressResult(id, revision, ProgressRecovery.Blocked); }
         else if (connectionFailure(error)) { local.recordProgressResult(id, revision, ProgressRecovery.Retry); }
       }
@@ -2241,6 +2247,11 @@ export class AppService {
       const played = stop.played;
       try { await transmit(); }
       catch (e) {
+        // No POST was attempted. Keep the normalized stop pending without spending a retry.
+        if (e instanceof PlaybackReportDeferred) {
+          if (storageError) { throw storageError; }
+          return;
+        }
         // Publish the failure before a waiting background transfer can read this stop.
         if (current()) {
           store.update((next: ExperienceState) => AppService.deferReplay(next, e as Error), (next: ExperienceState): boolean => {

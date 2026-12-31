@@ -849,6 +849,136 @@ function reportTraffic(f, phase, replyCode = 204) {
   }});
   return { calls, events: () => calls.map(row => row.event), reply };
 }
+function streamNetwork(name, action) {
+  test(name, async () => {
+    const {NetworkPolicy} = h.load('utils/NetworkOptions.ts');
+    const saved = NetworkPolicy.snapshot(), probe = NetworkPolicy.networkAvailable;
+    NetworkPolicy.publish({...saved, autoCache: true});
+    NetworkPolicy.networkAvailable = () => true;
+    try { await action(NetworkPolicy); }
+    finally { NetworkPolicy.publish(saved); NetworkPolicy.networkAvailable = probe; }
+  });
+}
+streamNetwork('confirmed disconnect before start skips discovery and saves a recoverable sample', async policy => {
+  const f = setup(), traffic = reportTraffic(f, 'none');
+  f.client.versionResolved = false;
+  policy.networkAvailable = () => false;
+  const {p, n} = await f.start();
+  n.emit('timeUpdate', 37000); await p.controller.reports;
+  assert.deepEqual(traffic.events(), []); assert.equal(p.reportMessage, '');
+  assert.equal(f.store.snapshot().onlineProgress[0].recovery, 'retry');
+  reopen(f);
+  assert.deepEqual(fixture.ticks(), [370000000, 370000000, 370000000]);
+});
+streamNetwork('offline checkpoint survives a held request and a late acknowledgement', async policy => {
+  const f = setup(), traffic = reportTraffic(f, 'Progress'), {p, n} = await f.start();
+  n.emit('timeUpdate', 25000); await h.settle();
+  assert.deepEqual(traffic.events(), ['Start', 'Progress']);
+  policy.networkAvailable = () => false;
+  now += 6000; n.emit('timeUpdate', 38000);
+  const point = JSON.parse(file(f.local, 'experience')).onlineProgress[0];
+  assert.equal(point.ticks, 380000000); assert.equal(point.recovery, 'retry');
+  traffic.reply.resolve(); await p.controller.reports;
+  assert.deepEqual(traffic.events(), ['Start', 'Progress']);
+  assert.deepEqual(f.store.snapshot().onlineProgress[0], point);
+});
+streamNetwork('pause after reconnection confirms the same offline sample', async policy => {
+  const f = setup(), traffic = reportTraffic(f, 'none'), {p, n} = await f.start();
+  await p.controller.reports; policy.networkAvailable = () => false;
+  n.emit('timeUpdate', 28000); await p.controller.reports;
+  assert.deepEqual(traffic.events(), ['Start']);
+  assert.equal(f.store.snapshot().onlineProgress[0].recovery, 'retry');
+  policy.networkAvailable = () => true;
+  await p.controller.pausePlayback(); await p.controller.reports;
+  assert.deepEqual(traffic.events(), ['Start', 'Progress']);
+  assert.equal(traffic.calls.at(-1).body.IsPaused, true);
+  assert.equal(f.store.snapshot().onlineProgress[0].recovery, undefined);
+  reopen(f); checkpoint(28);
+});
+for (const code of [204, 403]) streamNetwork('disconnect during an admitted progress response ' + code, async policy => {
+  const f = setup(), traffic = reportTraffic(f, 'Progress', code), {p, n} = await f.start();
+  n.emit('timeUpdate', 30000); await h.settle();
+  assert.deepEqual(traffic.events(), ['Start', 'Progress']);
+  policy.networkAvailable = () => false;
+  traffic.reply.resolve(); await p.controller.reports;
+  assert.equal(f.store.snapshot().onlineProgress[0].recovery, code === 403 ? 'blocked' : undefined);
+  if (code === 403) {
+    await p.controller.pausePlayback(); await p.controller.reports;
+    assert.equal(f.store.snapshot().onlineProgress[0].recovery, 'blocked');
+    assert.deepEqual(traffic.events(), ['Start', 'Progress']);
+  }
+});
+for (const event of ['Start', 'Progress', 'Stopped']) streamNetwork('disconnect during version negotiation for ' + event, async policy => {
+  const f = setup(), traffic = reportTraffic(f, 'version');
+  if (event === 'Start') f.client.versionResolved = false;
+  const {p, n} = await f.start();
+  if (event !== 'Start') {
+    await p.controller.reports;
+    if (event === 'Stopped') { n.emit('timeUpdate', 31000); await p.controller.reports; }
+    f.client.versionResolved = false;
+    if (event === 'Stopped') await p.controller.close();
+    else n.emit('timeUpdate', 31000);
+    await h.settle();
+  }
+  const before = traffic.events(); assert.equal(before.at(-1), 'version');
+  policy.networkAvailable = () => false;
+  traffic.reply.resolve(); await p.controller.reports;
+  assert.deepEqual(traffic.events(), before); assert.equal(p.reportMessage, '');
+  const state = f.store.snapshot();
+  if (event === 'Progress') assert.equal(state.onlineProgress[0].recovery, 'retry');
+  if (event === 'Stopped') assert.deepEqual(state.positions.map(x => x.ticks), [310000000]);
+});
+for (const seconds of [5, 32, 115]) streamNetwork('offline stop keeps normalized position and history at ' + seconds, async policy => {
+  const f = setup(), traffic = reportTraffic(f, 'none'), {p, n} = await f.start();
+  n.emit('timeUpdate', seconds * 1000); await p.controller.reports;
+  policy.networkAvailable = () => false;
+  await p.controller.close(); await p.controller.reports;
+  assert.deepEqual(traffic.events(), ['Start', 'Progress']);
+  const state = f.store.snapshot(), ticks = seconds === 32 ? 320000000 : 0;
+  assert.deepEqual(state.positions.map(x => x.ticks), [ticks]);
+  assert.equal(state.positions[0].viewedAt, now);
+  assert.equal(state.positions[0].item.UserData.Played, seconds === 115);
+  assert.equal(state.syncAttempts, 0); assert.equal(state.syncNextAt, 0); assert.ok(!state.syncBlocked);
+  if (seconds === 32) {
+    policy.networkAvailable = () => true;
+    for (let i = 0; i < 2; i++) await f.local.transfer(() => PendingSync.flush(f.client, f.store, async () => true));
+    assert.deepEqual(traffic.calls.filter(x => x.event === 'Stopped').map(x => x.body), [{ItemId: f.item.Id, PositionTicks: ticks}]);
+    assert.deepEqual(f.store.snapshot().positions, []);
+  }
+});
+streamNetwork('offline stop surfaces storage failure and leaves the prior sample recoverable', async policy => {
+  const f = setup(), traffic = reportTraffic(f, 'none');
+  policy.networkAvailable = () => false;
+  const revision = A.recordOnlineProgress(f.client, f.item, 35000);
+  io.renameSync = (from, to) => { if (path.basename(to) === 'experience.json') throw Error('fixture storage'); return rename(from, to); };
+  try {
+    await assert.rejects(A.reportPlaybackStop(f.client, f.item, 35000, 120000, () =>
+      f.client.report('Stopped', f.item.Id, 'source', 'live-session', 35, true), revision), /fixture storage/);
+  } finally { io.renameSync = rename; }
+  assert.deepEqual(traffic.events(), []);
+  assert.equal(f.store.snapshot().onlineProgress[0].recovery, 'retry');
+});
+streamNetwork('a late stop acknowledgement remains final after disconnect', async policy => {
+  const f = setup(), traffic = reportTraffic(f, 'Stopped'), {p, n} = await f.start();
+  n.emit('timeUpdate', 37000); await p.controller.reports;
+  await p.controller.close(); await h.settle();
+  assert.deepEqual(traffic.events(), ['Start', 'Progress', 'Stopped']);
+  assert.equal(f.store.snapshot().positions.length, 1);
+  policy.networkAvailable = () => false;
+  traffic.reply.resolve(); await p.controller.reports;
+  assert.deepEqual(f.store.snapshot().positions, []);
+});
+for (const mode of ['disabled', 'unknown']) streamNetwork('stream requests remain online when ' + mode, async policy => {
+  const f = setup(), traffic = reportTraffic(f, 'none');
+  policy.publish({...policy.snapshot(), autoCache: mode !== 'disabled'});
+  policy.networkAvailable = () => { if (mode === 'unknown') throw Error('probe'); return false; };
+  const {p, n} = await f.start();
+  n.emit('timeUpdate', 44000); await p.controller.reports;
+  await p.controller.close(); await p.controller.reports;
+  assert.deepEqual(traffic.events(), ['Start', 'Progress', 'Stopped']);
+  assert.deepEqual(f.store.snapshot().positions, []);
+});
+
 function changeOwner(f, change) {
   if (change === 'store') A.useClient(f.client);
   else if (change === 'client') reopen(f);

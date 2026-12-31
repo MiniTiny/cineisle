@@ -10,6 +10,7 @@ import { IntroTicket } from '../utils/Intro';
 import util from '@ohos.util';
 import { EpisodeQueuePage, ItemsResult, MediaItem, PlaybackInfo, QueryParam, Session } from '../model/Models';
 import { addresses } from '../utils/Accounts';
+import { NetworkPolicy } from '../utils/NetworkOptions';
 import { AppFailure } from '../utils/Failures';
 import { deviceNameValue } from '../utils/DeviceOptions';
 import { normalizeServer, secondsToTicks } from '../utils/Protocol';
@@ -39,6 +40,11 @@ export interface CatalogCalendar { zone: string; offsetAt: CatalogZoneOffset }
 export interface CatalogItemsPage extends ItemsResult { fingerprintInputs: string[] }
 
 export interface PublicUser { id: string; name: string }
+
+// A skipped stream write cannot acknowledge a local checkpoint or stop.
+export class PlaybackReportDeferred extends Error {
+  constructor() { super('playback_report_deferred'); }
+}
 
 // Core wire operations use pinned OpenAPI; optional plugin adapters keep their own explicit contracts.
 export class JellyfinClient {
@@ -450,11 +456,19 @@ export class JellyfinClient {
     const position = secondsToTicks(seconds);
     if (!Number.isSafeInteger(position)) { throw new Error('api_numeric_range'); }
     if (event !== '' && event !== 'Progress' && event !== 'Stopped') { throw new Error('api_parameter_invalid'); }
+    // Downloads use their own admission and retry policy.
+    const file = !sourceId && !playSessionId;
+    const canSend = (): boolean => {
+      if (file || !NetworkPolicy.cacheRequired()) { return true; }
+      // Start has no durable state to acknowledge.
+      if (event === '') { return false; }
+      throw new PlaybackReportDeferred();
+    };
+    if (!canSend()) { return; }
     await this.ready();
     if (admit) { await admit(); }
     if (allowed && !allowed()) { throw new Error('sync_superseded'); }
-    // A downloaded file has no server playback session. Omit both identifiers from the wire.
-    const file = !sourceId && !playSessionId;
+    if (!canSend()) { return; }
     switch (event) {
       case '':
         return this.api.reportPlaybackStart({ body: { ItemId: id, MediaSourceId: file ? undefined : sourceId,
