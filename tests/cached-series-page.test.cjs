@@ -44,12 +44,19 @@ for (const scale of [1, 2]) test('cold account at ' + scale + 'x opens the card 
   h.activate('other'); h.activate('a');
   const { ui, p, routes } = await open(show, scale);
   assert.equal(p.loaded, true); assert.equal(p.nextUp.Id, 'episode-3');
-  const current = card(ui); assert.ok(current);
+  const current = card(ui), oldPlay = play(ui); assert.ok(current);
   current.onSelect(current.item); await settle();
+  p.onPageHide();
   const params = routes[0].params, child = await open(params.item, scale, params.downloadPath);
-  sdk.button(child.ui, 'play').attrs.onClick[0](); await settle();
-  play(ui)(); await settle();
+  await sdk.button(child.ui, 'play').attrs.onClick[0](); await settle();
+  child.p.aboutToDisappear();
+  p.onPageShow(); await settle(); redraw(ui);
+  await oldPlay(); await settle();
+  const routesBeforeFreshPlay = routes.length;
+  await play(ui)(); await settle();
+  p.aboutToDisappear();
   check(() => {
+    assert.equal(routesBeforeFreshPlay, 1);
     assert.equal(current.item.Id, 'episode-3'); assert.equal(current.wide, true);
     assert.equal(routes[0].url, 'pages/Detail'); assert.equal(params.item.Id, 'episode-3'); assert.equal(params.downloadPath, records[2].path);
     assert.equal(child.routes[0].params.filePath, records[2].path); assert.equal(routes[1].url, 'pages/Player');
