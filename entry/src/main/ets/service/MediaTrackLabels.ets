@@ -24,6 +24,22 @@ function displayLanguage(value: string): string {
   return value;
 }
 
+// Downloaded subtitles may have copied the language or codec into an empty title.
+export function externalSubtitleDetails(title: string | undefined, language: string | undefined,
+  format: string | undefined, index: number): string {
+  const name = metadataField(title);
+  const tag = metadataField(language);
+  const localized = tag ? displayLanguage(tag) : '';
+  const codec = metadataField(format);
+  const details: string[] = [];
+  if (name && name !== tag && name !== localized) { details.push(name); }
+  if (localized) { details.push(localized); }
+  if (codec && !details.some((part: string) => part.toLowerCase() === codec.toLowerCase())) {
+    details.push(codec);
+  }
+  return details.length ? details.join(' · ') : index.toString();
+}
+
 // Metadata affects presentation only. Selection still uses the native index and
 // language preferences still use the engine's original language identifier.
 export function nativeTrackLabel(info: media.MediaDescription, type: number, index: number, codecName: string = ''): string {

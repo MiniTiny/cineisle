@@ -12,7 +12,7 @@ import { SubtitleContent, PositionedSubtitle } from '../utils/InlineSubtitle';
 import { displaySubtitleContent } from '../utils/SubtitlePresentation';
 import { StyledSubtitleFrame, StyledSubtitleSession } from '../utils/StyledSubtitle';
 import { text } from '../utils/Strings';
-import { nativeTrackLabel } from './MediaTrackLabels';
+import { externalSubtitleDetails, nativeTrackLabel } from './MediaTrackLabels';
 import { JellyfinClient, PlaybackSubtitleRead } from './JellyfinClient';
 import { OfflineSubtitles } from './OfflineSubtitles';
 import { PlaybackPreferences, preferredTrack } from '../utils/PlaybackPreferences';
@@ -692,7 +692,8 @@ export class PlaybackController {
         for (const stream of source?.MediaStreams ?? []) {
           if (textSubtitle(stream)) {
             this.subtitles.push({ key: `server:${stream.Index}`, index: stream.Index, type: media.MediaType.MEDIA_TYPE_SUBTITLE,
-              label: text('server_subtitle', stream.DisplayTitle || stream.Language || stream.Codec || stream.Index.toString()), remote: true,
+              label: text('server_subtitle', externalSubtitleDetails(stream.DisplayTitle, stream.Language,
+                stream.Codec, stream.Index)), remote: true,
               language: stream.Language ?? '', format: subtitleFormat(stream), sourceTitle: stream.DisplayTitle, sourceCodec: stream.Codec });
           }
         }
@@ -787,7 +788,8 @@ export class PlaybackController {
         next.push(old);
       } else {
         next.push({ key: `local:${subtitle.index}`, index: subtitle.index, type: media.MediaType.MEDIA_TYPE_SUBTITLE,
-          label: text('offline_subtitle', subtitle.title || subtitle.language || subtitle.index.toString()), remote: false,
+          label: text('offline_subtitle', externalSubtitleDetails(subtitle.title, subtitle.language,
+            subtitle.format, subtitle.index)), remote: false,
           language: subtitle.language, path: subtitle.path, format: subtitle.format ?? 'srt', sourceTitle: subtitle.title });
       }
     }
