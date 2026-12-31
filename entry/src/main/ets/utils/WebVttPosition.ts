@@ -58,6 +58,14 @@ export function webVttBox(layout: WebVttLayout, canvasWidthPx: number, canvasHei
   }
   return { left: left, top: top, width: width };
 }
+// Media3 SubtitlePainter draws the window beyond both edges of the final layout.
+// Clip to this window's caption canvas without changing the text or raster width.
+export function webVttWindowBox(box: WebVttBox, canvasWidthPx: number, fontPx: number): WebVttBox {
+  const padding = horizontalPadding(fontPx);
+  const left = Math.max(0, box.left - padding);
+  const right = Math.min(canvasWidthPx, box.left + box.width + padding);
+  return { left: left, top: box.top, width: right - left };
+}
 // Keep authored zero sizes in the parser; only the Drawing boundary needs a positive minimum.
 export function webVttRenderRuns(runs: SubtitleRun[], baseFontPx: number): SubtitleRun[] {
   if (!Number.isFinite(baseFontPx) || baseFontPx <= 0) { throw new Error('subtitle_failed'); }
