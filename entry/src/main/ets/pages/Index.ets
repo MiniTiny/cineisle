@@ -88,7 +88,7 @@ interface BrowseReturn {
   first: number;
   gridAnchor?: BrowseAnchor;
   cachedGrid?: boolean;
-  verifiedSearch?: boolean;
+  verifiedPage?: boolean;
   removed: Set<string>;
   stop?: () => void;
 }
@@ -163,7 +163,6 @@ struct Index {
   private libraryScroller: Scroller = new Scroller();
   private searchScroller: Scroller = new Scroller();
   private browseFirst: number = 0;
-  private libraryRestoreAt: number = 0;
   private stopBrowseRestore?: () => void;
   private browseReturn: BrowseReturn | undefined = undefined;
   @State private browseAppendFailed: boolean = false;
@@ -352,7 +351,6 @@ struct Index {
     this.cancelHomeRead();
     AppService.unsubscribeDownloads(this.downloadChanged);
     AppService.unsubscribeAccount(this.accountChanged);
-    this.libraryRestoreAt = 0;
     const saved = this.browseReturn;
     if (saved && !saved.stop && saved.current()) {
       saved.stop = AppService.observeMediaRemovals((id: string) => { saved.removed.add(MediaIdentity.key(id)); });
@@ -569,15 +567,6 @@ struct Index {
       }
       if (this.busy || !next || this.mode !== 'library' || this.searchExpanded || last > count + 1) { return; }
       this.browseFirst = first;
-      // Wait for the grid to own the new rows before scrolling. Consume the jump before its callback can re-enter.
-      if (this.libraryRestoreAt > 0) {
-        const target = this.libraryRestoreAt;
-        this.libraryRestoreAt = 0;
-        if (target <= count && first !== target) {
-          this.libraryScroller.scrollToIndex(target, false, ScrollAlign.START);
-          return;
-        }
-      }
       if (this.browseAppendFailed || count >= this.total) { return; }
       // Sort controls occupy index zero. The last card is at count and the manual footer at count + 1.
       const columns = UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length;
@@ -614,7 +603,6 @@ struct Index {
     this.actorReturn = undefined;
     this.clearHomePosition();
     this.takeBrowseReturn();
-    this.libraryRestoreAt = 0;
     this.actorFilterSource = undefined;
     this.invalidateRemoval();
     this.catalogDialog.dismiss?.();
@@ -996,9 +984,9 @@ struct Index {
     read?.cancel?.();
   }
 
-  private searchScrollStart(visit: number): () => void {
+  private browseScrollStart(visit: number): () => void {
     return (): void => {
-      if (this.mode === 'search' && visit === this.browseVisit) { this.stopBrowseRestore?.(); }
+      if (visit === this.browseVisit) { this.stopBrowseRestore?.(); }
     };
   }
 
@@ -1047,8 +1035,7 @@ struct Index {
       if (resumed) {
         this.items = projectAccountItems(resumed, AppService.experience?.snapshot());
         this.total = paging.visibleTotal(result.TotalRecordCount);
-        if (this.mode === 'search') { returning.verifiedSearch = true; }
-        else { this.libraryRestoreAt = returning.first; }
+        returning.verifiedPage = true;
         return;
       }
       if (offset !== 0) {
@@ -1109,7 +1096,6 @@ struct Index {
       this.clearHomePosition();
     }
     this.takeBrowseReturn();
-    this.libraryRestoreAt = 0;
     this.invalidateRemoval();
     this.catalogDialog.dismiss?.();
     this.cancelBrowseRead();
@@ -1270,10 +1256,10 @@ struct Index {
         if (returning) {
           const target = returning;
           this.stopBrowseRestore?.();
-          // A refreshed server search only owns the old row after its raw page passed revalidation.
-          if (target.verifiedSearch && pageRead && target.gridAnchor) {
+          // Only reuse an online grid position after the selected page passed revalidation.
+          if (target.verifiedPage && this.mode === 'search' && pageRead && target.gridAnchor) {
             this.restoreSearchAfterLayout(target.first, pageRead, target.gridAnchor);
-          } else if ((this.recommendationFeed() || this.usingCache) && this.items.length &&
+          } else if ((target.verifiedPage || this.recommendationFeed() || this.usingCache) && this.items.length &&
             (this.mode !== 'search' || target.cachedGrid) && browseAllowed() && target.current()) {
             this.afterBrowseLayout(() => {
               if (browseAllowed() && target.current()) { this.restoreGridCard(target); }
@@ -1410,6 +1396,18 @@ struct Index {
   private restoreGridCard(saved: BrowseReturn): void {
     const anchor = saved.gridAnchor;
     if (!anchor) { return; }
+    if (saved.verifiedPage && this.mode === 'library') {
+      // The same card can move if a removal lands between revalidation and layout.
+      const current = this.items[saved.index];
+      if (current && this.mediaPositionKey(current) === this.mediaPositionKey(saved.items[saved.index])) {
+        if (anchor.offset === undefined && saved.first > 0) {
+          this.libraryScroller.scrollToIndex(saved.first, false, ScrollAlign.START);
+        } else {
+          this.restoreAnchor(this.libraryScroller, this.gridCardCell(saved.index), anchor);
+        }
+        return;
+      }
+    }
     // Resolve against the new list, preferring the next surviving neighbour after a removal.
     const positions = new Map<string, number>();
     const rows = this.mode === 'search' ? this.groupedSearchCards() : this.items;
@@ -1653,7 +1651,6 @@ struct Index {
       this.logoutDialog.dismiss?.();
       this.catalogDialog.dismiss?.();
       this.takeBrowseReturn();
-      this.libraryRestoreAt = 0;
       // Only interrupted first pages need a new read. Keep loaded rows on a cancelled append.
       const client = this.sessionClient;
       const homeBusy = !!this.homeLoader && this.busy;
@@ -2010,7 +2007,7 @@ struct Index {
     }.columnsTemplate(UiLayout.columns(this.viewportWidth, this.fontScale)).columnsGap(12).rowsGap(16).width('100%').layoutWeight(1)
       .padding({ left: 16, right: 16, top: searchGridTopPadding, bottom: 16 })
       .onScrollIndex(this.browseScroll(this.generation))
-      .onScrollStart(this.searchScrollStart(this.browseVisit))
+      .onScrollStart(this.browseScrollStart(this.browseVisit))
   }
 
   @Builder
@@ -2103,7 +2100,7 @@ struct Index {
       }
     }.columnsTemplate(UiLayout.columns(this.viewportWidth, this.fontScale)).columnsGap(12).rowsGap(20).width('100%').layoutWeight(1)
       .onScrollIndex(this.browseScroll(this.generation))
-      .onScrollStart(() => { if (this.recommendationFeed() || this.tab === MainTab.Library) { this.stopBrowseRestore?.(); } })
+      .onScrollStart(this.browseScrollStart(this.browseVisit))
   }
 
   @Builder
