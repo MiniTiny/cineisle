@@ -59,6 +59,19 @@ test('shared positioned wrapper dispatches VTT independently of ASS anchors', ()
   assert.ok(child); assert.equal(child.canvasWidth, 760); assert.equal(child.canvasHeight, 280);
   assert.equal(f.childViews.some(v => v.constructor.name === 'RichCaption'), false);
 });
+test('outline survives the final WebVTT reflow including mixed backgrounds and automatic lines', async () => {
+  const style = new CaptionRenderStyle(); style.system = true; style.edge = 'uniform';
+  const f = view({captionStyle:style,deviceDensity:2.25,cue:cue('', '<c.bg_blue>ABC</c>\nשלום')});
+  try {
+    await settle();
+    assert.equal(f.requests.length,2);
+    for (const request of f.requests) {
+      assert.equal(request.outlineWidthPx,5);
+      assert.equal(request.shadows.length,0);
+      assert.equal(request.runs[0].background,0xff0000ff);
+    }
+  } finally { f.view.aboutToDisappear(); }
+});
 test('initial measured width and final paint width remain separate and unpainted maps are released', async () => {
   const f = view({ cue: cue('position:100%,end align:end') });
   try {

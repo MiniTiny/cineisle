@@ -27,6 +27,25 @@ test('missing caption capability exposes a real unavailable state and disables a
 test('a system caption preference survives a Jellyfin account change without becoming account-private data',async()=>{const page=editor();page.preset(true);await page.apply();f.activate('other');assert.equal(S.read().config.foreground,'#FFFFFF00');assert.equal(f.load('service/AppService.ets').AppService.experience.snapshot().captionStyle,undefined)});
 test('the actual Player follows global scale/colors while keeping media subtitle selection independent',()=>{const page=player();page.subtitle='Live cue';pf.external(true,nativeStyle());assert.equal(page.captionStyle.scale,1.5);assert.equal(page.captionStyle.foreground,'#FFFF0000');assert.equal(page.subtitle,'Live cue');pf.external(false,nativeStyle());assert.equal(page.captionStyle.system,false);assert.equal(page.captionStyle.foreground,'#FFFFFFFF');assert.equal(page.subtitle,'Live cue')});
 test('the hidden Player retires its watcher and rereads the current system style on return',()=>{const page=player();page.onPageHide();assert.equal(PS.listeners.size,0);pf.external(true,nativeStyle(175));assert.equal(page.captionStyle.system,false);page.onPageShow();assert.equal(page.captionStyle.scale,1.75)});
+test('PiP switches between plain and outlined text without losing the cue or an authored run', () => {
+  player().onPageHide();
+  const c = new PiPSubtitleController(()=>assert.fail('PiP failed'));
+  nodes.push(c);
+  c.setText('cue');
+  const node = c.makeNode(p.systemPlatform.uiContext()).builderNode;
+  pf.external(true,nativeStyle());
+  assert.equal(node.params.runs.length,1);
+  assert.equal(node.params.runs[0].text,'cue');
+  assert.equal(node.params.style.edge,'uniform');
+  pf.external(true,{...nativeStyle(),fontEdgeType:'none'});
+  assert.equal(node.params.runs.length,0);
+  assert.equal(node.params.text,'cue');
+  c.setText('cue',[{text:'cue',bold:true}]);
+  pf.external(true,nativeStyle());
+  assert.equal(node.params.runs[0].bold,true);
+  c.setText('');
+  assert.equal(node.params.runs.length,0);
+});
 test('PiP recomputes physical shadow geometry when the owning window changes', () => {
   player().onPageHide();
   const c = new PiPSubtitleController(()=>assert.fail('unexpected PiP failure'));

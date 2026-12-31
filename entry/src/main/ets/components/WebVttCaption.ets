@@ -86,6 +86,7 @@ export struct WebVttCaption {
         if (job.box.width !== picture.layoutWidth) {
           this.discard(picture);
           const request: native.NativeCaptionRequest = { revision: job.request.revision, alignment: job.request.alignment,
+            outlineWidthPx: job.request.outlineWidthPx,
             width: job.box.width, maxLines: job.request.maxLines, intrinsic: false,
             runs: job.request.runs, shadows: job.request.shadows };
           this.raster?.request(request); return;

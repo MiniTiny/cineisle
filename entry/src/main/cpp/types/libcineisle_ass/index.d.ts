@@ -36,6 +36,7 @@ export interface NativeCaptionRequest {
   alignment?: 'start' | 'center' | 'end';
   paragraphs?: NativeCaptionParagraphSpan[];
   paragraphStyle?: NativeCaptionParagraphStyle;
+  outlineWidthPx?: number;
   imageSizePx?: number;
   width: number; maxLines: number; intrinsic: boolean; runs: NativeCaptionRun[]; shadows: NativeCaptionShadow[];
 }
