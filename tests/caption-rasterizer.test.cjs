@@ -6,6 +6,22 @@ const request=(body='<sup>A</sup>',scale=1,system=false)=>{const f=rasterFixture
 test('request preserves closed metric span order,size and complete independent run styles',()=>{const f=rasterFixture(),{SubtitleMetrics}=metricFixture(),v=f.captionRequest(runs('<big><sup>A</sup></big><sup><big>B</big></sup>'),new CaptionRenderStyle(),20,200,2,false,{fp2px:v=>v,vp2px:v=>v},new SubtitleMetrics());assert.deepEqual(plain(v.runs.map(x=>[x.size,x.baseline])),[[25,9],[25,11]]);assert.equal(v.width,200);assert.equal(v.maxLines,2);assert.equal(v.intrinsic,false)});
 test('owning-window fp applies once and independent system vp is retained',()=>{const a=request('<sup>A</sup>',2),b=request('<sup>A</sup>',2,true);assert.equal(a.runs[0].size,40);assert.equal(a.runs[0].baseline,18);assert.equal(b.runs[0].size,20);assert.equal(b.runs[0].baseline,9)});
 test('ARGB normalization preserves native alpha and short forms without CSS channel reordering',()=>{const {captionArgb}=rasterFixture();for(const [a,b]of [['#123',0xff112233],['#8123',0x88112233],['#80112233',0x80112233],[-1,0xffffffff],['#00000000',0]])assert.equal(captionArgb(a),b)});
+test('uniform edge sends one physical stroke and retains run styling without shadow copies', () => {
+  const {captionRequest} = rasterFixture(), {SubtitleMetrics} = metricFixture();
+  const style = Object.assign(new CaptionRenderStyle(), {system:true, edge:'uniform'});
+  const make = density => captionRequest(runs('<font color="red"><u>HI</u></font>'), style, 20, 10, 2, false,
+    {vp2px:v=>v*density}, new SubtitleMetrics(), 2);
+  const request = make(3.5);
+  assert.equal(request.outlineWidthPx,7);
+  assert.deepEqual(plain(request.shadows),[]);
+  assert.equal(request.runs[0].color,0xffff0000);
+  assert.equal(request.runs[0].underline,true);
+  assert.equal(make(2.25).outlineWidthPx,5);
+  assert.equal(make(64).outlineWidthPx,128);
+  for (const density of [0,64.5,Infinity,NaN]) assert.throws(()=>make(density),/subtitle_failed/);
+  style.edge='raised';
+  assert.equal(make(3.5).outlineWidthPx,undefined);
+});
 // Media3 1.2.1 SubtitlePainter rounds 2dp once, then halves the result for relief.
 for (const [edge, shadows] of [
   ['none', []],

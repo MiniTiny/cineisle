@@ -995,6 +995,8 @@ node tests/ass-ui.test.cjs
 
 运行 `node tests/caption-rasterizer.test.cjs`、`node tests/plain-subtitle-ui.test.cjs` 和 `node tests/system-captions-ui.test.cjs`。检查主窗口、预览与画中画重建时的阴影参数。密度 2.25 时，投影半径和两个方向的偏移应为 5 像素，凸起和凹陷的两层偏移分别为 −2.5 和 2.5 像素，改变字号不重复换算。
 
+轮廓模式追加 `node tests/native-subtitle-entry.test.cjs`、`node tests/native-caption-budget.test.cjs` 和 `node tests/webvtt-ui.test.cjs`。验证宽度越界、非整数和阴影冲突被拒绝，留白计入像素上限，测量与最终排版使用同一描边宽度。设备对照斜笔画、小字号标点、分段背景、双向多行字幕与透明字形，检查边缘连续性和原色保留。画中画中不换台词切换轮廓、投影、无边缘，检查清屏与恢复。
+
 模拟器上用灰色背景、绿色文字对照普通富文本与原生 WebVTT 位图。依次打开投影、凸起、凹陷、轮廓并关闭，核对明暗方向、字形位置与清屏恢复。另验画中画系统浮窗、不同密度的物理设备和实际视频上的可读性。
 
 ## 字幕控制层避让与主窗口门禁

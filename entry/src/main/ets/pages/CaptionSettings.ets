@@ -8,6 +8,8 @@ import router from '@ohos.router';
 import { AppLock } from '../service/AppLock';
 import { SystemCaptions } from '../service/SystemCaptions';
 import { CaptionConfig, CaptionFamilyChoice, CaptionEdgeChoice, CAPTION_FAMILY_CHOICES, CAPTION_EDGE_CHOICES, CaptionSnapshot, CaptionRenderStyle, CAPTION_FAMILIES, CAPTION_EDGES, copyCaptionConfig, captionPreset, captionRenderStyle, validCaptionConfig, sameCaptionConfig } from '../utils/CaptionStyle';
+import { NativeCaption } from '../components/NativeCaption';
+import { SubtitleRun } from '../utils/InlineSubtitle';
 import { captionShadows } from '../utils/CaptionUI';
 import { errorText, text } from '../utils/Strings';
 const FAMILY_LABELS: string[] = CAPTION_FAMILY_CHOICES.map((choice: CaptionFamilyChoice): string => choice.caption);
@@ -109,9 +111,14 @@ struct CaptionSettings {
               Text(this.state.available ? (this.state.config.enabled ? $r('app.string.caption_active') : $r('app.string.caption_default')) : text(this.state.issue)).fontColor(this.palette.muted).fontSize(12).width('100%')
               Column() {
                 Column() {
-                  Text($r('app.string.caption_preview_text')).id('systemCaptionPreview').fontSize(this.preview.system ? `${20 * this.preview.scale}vp` : 20).fontFamily(this.preview.family)
-                    .fontColor(this.preview.foreground).textShadow(captionShadows(this.preview.edge, this.getUIContext())).textAlign(TextAlign.Center)
-                    .backgroundColor(this.preview.background).padding(8).width('100%')
+                  if (this.preview.edge === 'uniform') {
+                    NativeCaption({ runs: [new SubtitleRun(text('caption_preview_text'))], captionStyle: this.preview,
+                      fontSize: 20 * this.preview.scale, identifier: 'systemCaptionPreview' })
+                  } else {
+                    Text($r('app.string.caption_preview_text')).id('systemCaptionPreview').fontSize(this.preview.system ? `${20 * this.preview.scale}vp` : 20).fontFamily(this.preview.family)
+                      .fontColor(this.preview.foreground).textShadow(captionShadows(this.preview.edge, this.getUIContext())).textAlign(TextAlign.Center)
+                      .backgroundColor(this.preview.background).padding(8).width('100%')
+                  }
                 }.width('94%').padding(4).backgroundColor(this.preview.window)
               }.width('100%').constraintSize({ minHeight: 100 }).justifyContent(FlexAlign.Center).backgroundColor('#000000').borderRadius(12).padding(8)
               BrandButton({ label: $r('app.string.caption_preset_light'), icon: $r('app.media.player_subtitle'), available: this.state.available && !this.busy, onSelect: () => this.preset(false) })

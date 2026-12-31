@@ -1968,8 +1968,9 @@ struct Player {
   @Builder
   private plainSubtitle() {
     Column() {
-      if (this.subtitleRuns.length) {
-        RichCaption({ runs: this.subtitleRuns, paragraphs: this.subtitleParagraphs, captionStyle: this.captionStyle, fontSize: 20 * (this.captionStyle.system ? this.captionStyle.scale : 1),
+      if (this.subtitleRuns.length || this.captionStyle.edge === 'uniform') {
+        RichCaption({ runs: this.subtitleRuns.length ? this.subtitleRuns : [new SubtitleRun(this.subtitle)],
+          paragraphs: this.subtitleParagraphs, captionStyle: this.captionStyle, fontSize: 20 * (this.captionStyle.system ? this.captionStyle.scale : 1),
           identifier: 'playbackTextSubtitle', revision: this.subtitleRevision }).width('100%')
       } else {
       Text(this.subtitle).id('playbackTextSubtitle')

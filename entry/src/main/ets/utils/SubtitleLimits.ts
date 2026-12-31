@@ -8,6 +8,7 @@ export class CaptionRenderLimits {
   static readonly maxPositionedCues: number = 256;
   static readonly maxLines: number = 1000;
   static readonly maximumExplicitFontScale: number = 3;
+  static readonly maxOutlineWidthPx: number = 128;
   static readonly maxRasterPixels: number = 1920 * 1080;
   // Native Drawing accepts only positive font sizes; shared with the N-API boundary.
   static readonly minimumFontSizePx: number = 0.01;

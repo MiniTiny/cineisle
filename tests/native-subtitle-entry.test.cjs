@@ -71,6 +71,11 @@ for(const [field,maximum]of [['maxLines',1000],['width',8192],['size',8192],['ba
   const q=caption();(field==='size'||field==='baseline'?q.runs[0]:q)[field]=maximum+delta;
   if(delta===1)denied(q);else await admitted(q);
 });
+test('outline widths are bounded integers and cannot compete with shadows',async()=>{
+  for (const width of [1,7,127,128]) await admitted({...caption(),outlineWidthPx:width});
+  for (const width of [0,-1,1.5,129,NaN,Infinity,null,'2']) denied({...caption(),outlineWidthPx:width});
+  denied({...caption(),outlineWidthPx:7,shadows:[{color:0xff000000,x:1,y:1,radius:0}]});
+});
 for(const count of [3,4,5])test('caption shadow count '+count,async()=>{
   const q=caption();q.shadows=Array.from({length:count},()=>({color:0,x:0,y:0,radius:0}));if(count>4)denied(q);else await admitted(q);
 });

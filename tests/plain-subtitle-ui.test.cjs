@@ -11,7 +11,26 @@ test('runtime PIN denial hides caption even before the storage-linked lock flag 
 test('retired account identity cannot render the previous account cue',()=>{const f=player();f.AppService.client={session:{userId:'other'}};f.roots.length=0;f.view.initialRender();assert.equal(caption(f).length,0)});
 for(const overrides of [{controlsVisible:false,state:'playing'},{immersive:false,viewportWidth:320,viewportHeight:700},{immersive:false,viewportWidth:760,viewportHeight:280}])test('caption remains bottom-aligned when controls are outside its video region '+JSON.stringify(overrides),()=>{const f=player(overrides),nodes=flat(f.roots);assert.equal(caption(f).length,1);const overlay=nodes.find(n=>n.type==='Column'&&n.attrs.justifyContent?.[0]===3&&flat(n.children).includes(caption(f)[0]));assert.ok(overlay);assert.equal(overlay.attrs.padding[0].bottom,16);assert.equal(overlay.attrs.hitTestBehavior[0],1)});
 test('control lock retains readable text and a separate unlock button',()=>{const f=player({controlsLocked:true});assert.equal(caption(f).length,1);assert.ok(button(f,'controls_unlock'));assert.equal(button(f,'play'),undefined)});
-test('system caption colors, family, scale and window remain attached to the single text node',()=>{const style={system:true,scale:1.5,foreground:'#FFFF0000',background:'#FF00FF00',window:'#800000FF',family:'serif',edge:'uniform'},f=player({captionStyle:style},2),text=caption(f)[0];assert.equal(text.attrs.fontSize[0],'30vp');assert.equal(text.attrs.fontColor[0],style.foreground);assert.equal(text.attrs.fontFamily[0],style.family);assert.equal(text.attrs.backgroundColor[0],style.background);assert.equal(text.attrs.textShadow[0].length,4);const window=flat(f.roots).filter(n=>n.type==='Column'&&flat(n.children).includes(text)).at(-1);assert.equal(window.attrs.backgroundColor[0],style.window);assert.equal(window.attrs.hitTestBehavior[0],1)});
+test('system caption colors, family, scale and window remain attached to the single text node',()=>{const style={system:true,scale:1.5,foreground:'#FFFF0000',background:'#FF00FF00',window:'#800000FF',family:'serif',edge:'raised'},f=player({captionStyle:style},2),text=caption(f)[0];assert.equal(text.attrs.fontSize[0],'30vp');assert.equal(text.attrs.fontColor[0],style.foreground);assert.equal(text.attrs.fontFamily[0],style.family);assert.equal(text.attrs.backgroundColor[0],style.background);assert.equal(text.attrs.textShadow[0].length,2);const window=flat(f.roots).filter(n=>n.type==='Column'&&flat(n.children).includes(text)).at(-1);assert.equal(window.attrs.backgroundColor[0],style.window);assert.equal(window.attrs.hitTestBehavior[0],1)});
+test('uniform main caption and preview use one native fill with the original scale and colors', () => {
+  const style = {system:true,scale:1.5,foreground:'#FFFF0000',background:'#FF00FF00',window:'#800000FF',family:'serif',edge:'uniform'};
+  for (const [f,id] of [[player({captionStyle:style},2),'playbackTextSubtitle'],
+    [render('CaptionSettings',{preview:style,locked:false},2),'systemCaptionPreview']]) {
+    const native = f.childViews.filter(v=>v.constructor.name==='NativeCaption');
+    assert.equal(native.length,1);
+    assert.equal(native[0].identifier,id);
+    assert.equal(native[0].fontSize,30);
+    assert.equal(native[0].captionStyle.family,'serif');
+    assert.equal(native[0].captionStyle.foreground,style.foreground);
+    assert.equal(native[0].captionStyle.background,style.background);
+    assert.ok(native[0].runs[0].text);
+    if (id==='playbackTextSubtitle') {
+      assert.equal(native[0].runs[0].text,cue);
+      assert.equal(caption(f).length,0);
+      assert.ok(flat(f.roots).some(n=>n.type==='Column' && n.attrs.backgroundColor?.[0]===style.window));
+    }
+  }
+});
 const physicalDrop = [{radius:7,color:'#FF000000',offsetX:7,offsetY:7}];
 const shadowValues = node => JSON.parse(JSON.stringify(node.attrs.textShadow[0]));
 const dropStyle = {system:true,scale:1.5,foreground:'#FFFFFFFF',background:'#FF000000',window:'#00000000',family:'serif',edge:'dropShadow'};

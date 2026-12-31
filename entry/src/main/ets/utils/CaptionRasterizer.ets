@@ -6,7 +6,7 @@ import { InlineSubtitleImage, SubtitleRun } from './InlineSubtitle';
 import { EMPTY_SUBTITLE_PARAGRAPHS, SubtitleParagraphSpan, SubtitleParagraphLimits } from './SubtitleParagraph';
 import { SubtitleMetrics } from './SubtitleMetrics';
 import { CaptionColor, CaptionRenderStyle, captionColor } from './CaptionStyle';
-import { captionShadows } from './CaptionUI';
+import { captionEdgeWidthPx, captionShadows } from './CaptionUI';
 import { subtitlePixelMapInput } from './SubtitleBitmapPixels';
 
 export interface CaptionPicture {
@@ -52,6 +52,13 @@ export function captionRequest(runs: SubtitleRun[], style: CaptionRenderStyle, s
     shadows: captionShadows(style.edge, context).map((shadow: ShadowOptions): native.NativeCaptionShadow => ({ color: captionArgb(shadow.color as CaptionColor),
       x: Number(shadow.offsetX ?? 0), y: Number(shadow.offsetY ?? 0),
       radius: Number(shadow.radius ?? 0) })).filter((shadow: native.NativeCaptionShadow): boolean => (shadow.color >>> 24) !== 0) };
+  if (style.edge === 'uniform') {
+    const outline = captionEdgeWidthPx(context);
+    if (!Number.isInteger(outline) || outline < 1 || outline > CaptionRenderLimits.maxOutlineWidthPx) {
+      throw new Error('subtitle_failed');
+    }
+    request.outlineWidthPx = outline;
+  }
   if (images) { request.imageSizePx = context.vp2px(InlineSubtitleImage.sizeVp); }
     if (alignment !== undefined) {
       if (!['start', 'center', 'end'].includes(alignment)) { throw new Error('subtitle_failed'); }

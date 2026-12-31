@@ -41,6 +41,11 @@ for(const [counts,valid]of [['8192,8191',true],['8192,8192',true],['8192,8193',f
   const q=request();q.runs=[{...run(),underline:true},{...run(),underline:true}];
   await check(q,{boxes:counts},valid?'caption_fixture_budget_admitted':'caption_frame_too_complex');
 });
+// A 7px stroke adds 4px per side to the 2px base halo.
+for (const width of [1427,1428,1429]) test('outlined frame counts the rounded stroke halo '+width, async () => {
+  const q=request(); q.width=width; q.outlineWidthPx=7;
+  await check(q,{height:1428},width>1428?'caption_frame_too_large':'caption_fixture_budget_admitted');
+});
 test('non-underlined runs do not consume the underline box budget',async()=>{
   await check(request(),{boxes:'99999'});
 });

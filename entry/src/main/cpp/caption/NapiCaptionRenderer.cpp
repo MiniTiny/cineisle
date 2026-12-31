@@ -46,6 +46,7 @@ struct Request {
     std::vector<ParagraphDirective> paragraphs; std::u16string paragraphText;
     double paragraphSize = 0; uint32_t paragraphColor = 0;
     double imageSizePx = 0;
+    uint32_t outlineWidthPx = 0;
     // Absent alignment/paragraph metadata keeps the original centered path.
     int alignment = TEXT_ALIGN_CENTER, direction = -1;
     bool explicitAlignment = false;
@@ -201,6 +202,13 @@ Request Read(napi_env env, napi_value value) {
     }
     array = Field(env, value, "shadows"); Check(napi_is_array(env, array, &isArray)); Check(napi_get_array_length(env, array, &count));
     if (!isArray || count > limits::kMaxCaptionShadows) { throw std::invalid_argument("caption_shadows_invalid"); }
+    const auto outline = Field(env, value, "outlineWidthPx");
+    napi_valuetype outlineType;
+    Check(napi_typeof(env, outline, &outlineType));
+    if (outlineType != napi_undefined) {
+        if (count) { throw std::invalid_argument("caption_outline_invalid"); }
+        out.outlineWidthPx = Integer(env, outline, 1, limits::kMaxCaptionOutlineWidthPx);
+    }
     for (uint32_t i = 0; i < count; ++i) {
         napi_value entry; Check(napi_get_element(env, array, i, &entry));
         out.shadows.push_back({Integer(env, Field(env, entry, "color"), 0, UINT32_MAX),
@@ -231,10 +239,13 @@ struct Paragraph {
     Own<OH_Drawing_FontCollection, OH_Drawing_DestroyFontCollection> fonts{OH_Drawing_CreateFontCollection(), OH_Drawing_DestroyFontCollection};
     Own<OH_Drawing_TypographyStyle, OH_Drawing_DestroyTypographyStyle> style{OH_Drawing_CreateTypographyStyle(), OH_Drawing_DestroyTypographyStyle};
     std::vector<Own<OH_Drawing_Brush, OH_Drawing_BrushDestroy>> backgrounds;
+    Own<OH_Drawing_Pen, OH_Drawing_PenDestroy> pen{nullptr, OH_Drawing_PenDestroy};
+    const bool useEllipsis;
     Own<OH_Drawing_TypographyCreate, OH_Drawing_DestroyTypographyHandler> builder{nullptr, OH_Drawing_DestroyTypographyHandler};
     Own<OH_Drawing_Typography, OH_Drawing_DestroyTypography> text{nullptr, OH_Drawing_DestroyTypography};
     std::vector<size_t> starts, ends, images;
-    Paragraph(const Request &request, int orientation, bool ellipsis = true) {
+    Paragraph(const Request &request, int orientation, bool ellipsis = true, bool outline = false)
+        : useEllipsis(ellipsis) {
         if (!fonts || !style) { throw std::bad_alloc(); }
         OH_Drawing_SetTypographyTextAlign(style.get(), request.alignment);
         OH_Drawing_SetTypographyTextDirection(style.get(), request.direction < 0 ? Direction(request) : request.direction);
@@ -245,6 +256,14 @@ struct Paragraph {
             // minimum to avoid fallback descent; the API12 contract forbids zero.
             // Glyph runs and overflow ellipses retain their explicit font sizes.
             OH_Drawing_SetTypographyTextFontSize(style.get(), kMinCaptionFontSizePx);
+        }
+        if (outline) {
+            pen.reset(OH_Drawing_PenCreate());
+            if (!pen) { throw std::bad_alloc(); }
+            OH_Drawing_PenSetAntiAlias(pen.get(), true);
+            OH_Drawing_PenSetColor(pen.get(), 0xFF000000);
+            OH_Drawing_PenSetWidth(pen.get(), request.outlineWidthPx);
+            OH_Drawing_PenSetJoin(pen.get(), LINE_ROUND_JOIN);
         }
         builder.reset(OH_Drawing_CreateTypographyHandler(style.get(), fonts.get())); if (!builder) { throw std::bad_alloc(); }
         size_t index = 0;
@@ -271,7 +290,12 @@ struct Paragraph {
                 OH_Drawing_TypographyHandlerPopTextStyle(builder.get());
                 continue; // ImageSpan artwork ignores text fill/background/decorations/shadows.
             }
-            if ((run.background >> 24) != 0) {
+            // Do not reveal transparent runs (including zero-sized WebVTT).
+            if (outline && (run.color >> 24) != 0) {
+                OH_Drawing_SetTextStyleForegroundPen(s.get(), pen.get());
+            }
+            // Draw the background once, underneath both the stroke and fill.
+            if ((!request.outlineWidthPx || outline) && (run.background >> 24) != 0) {
                 Own<OH_Drawing_Brush, OH_Drawing_BrushDestroy> brush(OH_Drawing_BrushCreate(), OH_Drawing_BrushDestroy);
                 if (!brush) { throw std::bad_alloc(); }
                 OH_Drawing_BrushSetColor(brush.get(), run.background);
@@ -279,7 +303,7 @@ struct Paragraph {
                 backgrounds.push_back(std::move(brush));
             }
             OH_Drawing_TextStyleSetBaselineShift(s.get(), run.baseline * orientation);
-            if (run.strike) { OH_Drawing_SetTextStyleDecoration(s.get(), TEXT_DECORATION_LINE_THROUGH); OH_Drawing_SetTextStyleDecorationColor(s.get(), run.color); }
+            if (run.strike && !outline) { OH_Drawing_SetTextStyleDecoration(s.get(), TEXT_DECORATION_LINE_THROUGH); OH_Drawing_SetTextStyleDecorationColor(s.get(), run.color); }
             for (const auto &shadow : request.shadows) {
                 Own<OH_Drawing_TextShadow, OH_Drawing_DestroyTextShadow> sh(OH_Drawing_CreateTextShadow(), OH_Drawing_DestroyTextShadow);
                 Own<OH_Drawing_Point, OH_Drawing_PointDestroy> pt(OH_Drawing_PointCreate(shadow.x, shadow.y), OH_Drawing_PointDestroy);
@@ -293,6 +317,17 @@ struct Paragraph {
         OH_Drawing_TypographyLayout(text.get(), request.width);
     }
 };
+// Match the final layout, including ellipsis decisions and intrinsic reflow.
+// Keep one temporary outline paragraph at a time, on the same bounded bitmap.
+void PaintText(OH_Drawing_Canvas *canvas, Paragraph &fill, const Request &request, int orientation,
+    double width, double x, double y) {
+    if (request.outlineWidthPx) {
+        Paragraph stroke(request, orientation, fill.useEllipsis, true);
+        if (width != request.width) { OH_Drawing_TypographyLayout(stroke.text.get(), width); }
+        OH_Drawing_TypographyPaint(stroke.text.get(), canvas, x, y);
+    }
+    OH_Drawing_TypographyPaint(fill.text.get(), canvas, x, y);
+}
 Own<OH_Drawing_TextBox, OH_Drawing_TypographyDestroyTextBox> Boxes(Paragraph &paragraph, size_t start, size_t end) {
     auto *raw = OH_Drawing_TypographyGetRectsForRange(paragraph.text.get(), start, end, RECT_HEIGHT_STYLE_TIGHT, RECT_WIDTH_STYLE_TIGHT);
     if (!raw) { throw std::runtime_error("caption_layout_failed"); }
@@ -398,7 +433,7 @@ bool SeparateCueLines(const Request &source) {
 }
 Request Fragment(const Request &source) {
     Request out; out.width = source.width; out.lines = source.lines; out.shadows = source.shadows;
-    out.imageSizePx = source.imageSizePx;
+    out.imageSizePx = source.imageSizePx; out.outlineWidthPx = source.outlineWidthPx;
     if (source.paragraphs.empty()) { out.alignment = source.alignment; }
     return out;
 }
@@ -623,7 +658,7 @@ Frame RasterizeParagraphs(const Request &request, int orientation) {
         ++painted; remaining -= used; if (!remaining) { break; }
     }
     parts.resize(painted);
-    double halo = 2;
+    double halo = 2 + std::ceil(request.outlineWidthPx / 2.0);
     for (const auto &shadow : request.shadows) { halo = std::max(halo, std::ceil(shadow.radius * 3 + std::max(std::abs(shadow.x), std::abs(shadow.y))) + 2); }
     Frame out; out.layoutWidth = uint32_t(std::ceil(width)); out.layoutHeight = uint32_t(height); out.halo = uint32_t(halo);
     if (!parts.empty()) { SetLayoutMetrics(out, *parts.front().owner); }
@@ -683,7 +718,9 @@ Frame RasterizeParagraphs(const Request &request, int orientation) {
         for (const auto &shadow : request.shadows) { PaintMarker(canvas.get(), marker, shadow); }
         PaintMarker(canvas.get(), marker, {marker.color, 0, 0, 0});
     }
-    for (const auto &part : parts) { OH_Drawing_TypographyPaint(part.owner->text.get(), canvas.get(), part.x + out.halo, part.y + out.halo); }
+    for (const auto &part : parts) {
+        PaintText(canvas.get(), *part.owner, part.request, orientation, part.request.width, part.x + out.halo, part.y + out.halo);
+    }
     for (const auto &line : lines) { Line(canvas.get(), line, {line.color, 0, 0, 0}); }
     PaintImages(canvas.get(), images);
     OH_Drawing_Image_Info info{}; OH_Drawing_BitmapGetImageInfo(bitmap.get(), &info);
@@ -703,7 +740,7 @@ Frame Rasterize(const Request &request) {
     KeepVisibleTail(request, orientation, width, owner);
     Paragraph &paragraph = *owner;
     const double height = std::ceil(OH_Drawing_TypographyGetHeight(paragraph.text.get()));
-    double halo = 2;
+    double halo = 2 + std::ceil(request.outlineWidthPx / 2.0);
     for (const auto &shadow : request.shadows) { halo = std::max(halo, std::ceil(shadow.radius * 3 + std::max(std::abs(shadow.x), std::abs(shadow.y))) + 2); }
     // Drawing can round a paragraph of minimum-size glyphs to zero height.
     const bool blank = height == 0 && MinimumSizeText(request);
@@ -744,7 +781,7 @@ Frame Rasterize(const Request &request) {
     if (!OH_Drawing_BitmapGetPixels(bitmap.get())) { throw std::bad_alloc(); }
     OH_Drawing_CanvasBind(canvas.get(), bitmap.get()); OH_Drawing_CanvasClear(canvas.get(), 0);
     for (const auto &line : lines) { for (const auto &shadow : request.shadows) { Line(canvas.get(), line, shadow); } }
-    OH_Drawing_TypographyPaint(paragraph.text.get(), canvas.get(), out.halo, out.halo);
+    PaintText(canvas.get(), paragraph, request, orientation, width, out.halo, out.halo);
     for (const auto &line : lines) { Line(canvas.get(), line, {line.color, 0, 0, 0}); }
     PaintImages(canvas.get(), images);
     OH_Drawing_Image_Info info{}; OH_Drawing_BitmapGetImageInfo(bitmap.get(), &info);

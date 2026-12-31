@@ -100,7 +100,9 @@ export class PiPSubtitleController extends NodeController {
     const lines = this.height > 0 ? Math.max(1, Math.min(this.maxLines, Math.floor(available / (size * 1.4)))) : this.maxLines;
     const params = new PiPSubtitleParams(this.value, size, lines, this.bottom, this.style);
     params.shadows = captionShadows(this.style.edge, context);
-    params.revision = this.revision; params.runs = this.runs; params.positioned = this.positioned;
+    params.revision = this.revision; params.positioned = this.positioned;
+    params.runs = this.style.edge === 'uniform' && this.value && !this.runs.length ?
+      [new SubtitleRun(this.value)] : this.runs;
     // All cues of a WebVTT track share one viewport, including numbered and auto lines.
     // Recompute from the window on each update, never from the last inset dimensions.
     if (this.positioned.length && this.positioned.every((cue: PositionedSubtitle): boolean => cue.webvtt !== undefined)) {
