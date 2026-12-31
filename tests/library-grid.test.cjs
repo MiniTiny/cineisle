@@ -46,7 +46,7 @@ function compile(method, call, home = false, detail = false) {
   validation.componentCollection.customComponents.add('HomeShelf');
   validation.componentCollection.customComponents.add('ReadErrorActions');
   for(const n of ['BrandState','BrandButton','BrandHeading','BrandChoice','DetailAction']) validation.componentCollection.customComponents.add(n);
-  const detailMethods = detail ? ['childSource', 'replaceChildren', 'childKey', 'childNavigation', 'downloadableEpisode', 'downloadableEpisodes',
+  const detailMethods = detail ? ['childScroller', 'childScrollStart', 'readVisit', 'childSource', 'replaceChildren', 'childKey', 'childNavigation', 'downloadableEpisode', 'downloadableEpisodes',
     'selectionVisit', 'selectionAccess', 'selectionAction', 'canSelectEpisodes', 'canAct'].map(name =>
     detailPage.members.find(n => n.name?.getText(detailSource) === name).getText(detailSource)).join('\n') : '';
   const gridMetrics = call === 'this.searchPanel()' ? source.statements.find(node =>
@@ -184,7 +184,7 @@ function fixture(code, window = { first: 0, count: Infinity }) {
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(root, 'entry/src/main/ets/utils/Navigation.ts'), 'utf8'), { compilerOptions: options }).outputText, navigation);
   const context = { ...identity.exports, ...navigation.exports, ...catalog.exports, AppService: service, AppLock: { permit: () => true }, router: { pushUrl: value => routes.push(value) }, text: (key, ...args) => key === 'downloads' ? 'Downloads' : args[0] + ' (' + args[1] + ')', UiPalette:pe.exports.UiPalette, UiLayout: require('./ui-layout-fixture.cjs').UiLayout, ViewStackProcessor: component, __Common__: component, ViewPU: View, ObservedPropertyObjectPU: Observed, ObservedObject: { GetRawObject: value => value }, Column:component, Row: component, Flex:component, Button: button, Checkbox: component, Grid: component, GridItem: gridItem, ForEach: component, List: component, ListItem: listItem, Text: textComponent, If: component,
     HorizontalAlign:{Start:1},FlexWrap: { Wrap:1 }, TextOverflow:{Clip:2,Ellipsis:1},ButtonType:{Normal:1},FontWeight:{Medium:500},FlexAlign:{Center:1,SpaceBetween:2},TextAlign:{Start:1},HitTestMode:{None:1},Image:component, Axis: { Horizontal: 0 }, BarState: { Off: 0 }, ObservedPropertySimplePU: Observed, $r: id => ({ id }),
-    LazyForEach: lazyComponent, MediaIdentity: identity.exports.MediaIdentity, ListDataSource: mediaSourceModule.exports.ListDataSource, MediaGridDataSource: mediaSourceModule.exports.MediaGridDataSource, searchTypes: browseModule.exports.searchTypes, searchTypeChoices: browseModule.exports.searchTypeChoices,
+    Scroller: class {}, LazyForEach: lazyComponent, MediaIdentity: identity.exports.MediaIdentity, ListDataSource: mediaSourceModule.exports.ListDataSource, MediaGridDataSource: mediaSourceModule.exports.MediaGridDataSource, searchTypes: browseModule.exports.searchTypes, searchTypeChoices: browseModule.exports.searchTypeChoices,
     TextInput: component, EnterKeyType: { Search: 1 }, BrandChoice: class { constructor() {} },
     MediaCard: class { constructor(parent, params) { this.item = params.item; } },
     BrandState: class {constructor(parent,params){}}, DetailAction: class {constructor(parent,params){}}, BrandButton: class { constructor(parent, params) {} }, BrandHeading: class { constructor(parent, params) {} },

@@ -35,7 +35,7 @@ function fixture(scale = 1) {
   const ui = render('Detail', { realMediaCard: true, appService: AppService, strings, lazyForEach,
     detailData: { loadDetail: async () => { if (result.error) throw result.error; return result; },
       localDetailRoute: (item, downloaded) => ({ item, downloaded, offline: true }) },
-    router: { pushUrl: async route => routes.push(route), back: () => routes.push('back') },
+    router: { pushUrl: async route => { if (result.rejectRoute) throw Error('route_failed'); routes.push(route); }, back: () => routes.push('back') },
     loaded: true, busy: false, locked: false, item: result.item, children: result.children,
     viewportWidth: scale === 1 ? 320 : 720, viewportHeight: scale === 1 ? 750 : 290 }, scale);
   const view = ui.view, nodes = () => flat(ui.roots);
@@ -52,7 +52,7 @@ function fixture(scale = 1) {
     assert.ok(column, title);
     return column.attrs.onClick[0];
   }
-  return { view, result, draw, titles, card, routes, count: () => source.totalCount(),
+  return { view, result, draw, titles, card, nodes, routes, count: () => source.totalCount(),
     keys: () => keys, reloads: () => reloads };
 }
 
@@ -142,6 +142,37 @@ test('lock and account change reject stale navigation and drop old data', async 
   assert.equal(f.count(), 0);
   assert.deepEqual(f.routes, ['back']);
 });
+for (const mode of ['online', 'downloaded', 'reflow', 'old scroll', 'rejected route']) {
+  test('return to a season tracks its horizontal slot after reorder, ' + mode, async () => {
+    const f = fixture(), v = f.view, jumps = [], layouts = new Set();
+    v.fromDownloads = mode === 'downloaded';
+    f.draw(30);
+    const list = f.nodes().find(n => n.type === 'List');
+    const scroller = list.args[0]?.scroller;
+    assert.ok(scroller);
+    scroller.getItemRect = i => { assert.equal(i, 31); return { x: 84.5, y: 10, width: 120, height: 200 }; };
+    scroller.scrollToIndex = (...args) => jumps.push(structuredClone(args));
+    const context = v.getUIContext();
+    v.getUIContext = () => ({ ...context, getUIObserver: () => ({
+      on(_, fn) { layouts.add(fn); }, off(_, fn) { layouts.delete(fn); }
+    }) });
+    f.result.rejectRoute = mode === 'rejected route';
+    await f.card('Volume 31')();
+    if (f.result.rejectRoute) assert.deepEqual(f.routes, []);
+    else assert.equal(f.routes[0].params.item.Id, 's31');
+    v.onPageHide();
+    f.result.children = [season(77), ...f.result.children];
+    v.onPageShow(); await new Promise(setImmediate);
+    if (mode === 'reflow') v.fontScale = 2;
+    if (mode === 'old scroll') list.attrs.onScrollStart[0]();
+    for (const fn of [...layouts]) fn();
+    assert.equal(layouts.size, 0);
+    const jump = [32, false, 'start'];
+    if (mode !== 'reflow') jump.push({ extraOffset: { value: -84.5, unit: 'vp' } });
+    assert.deepEqual(jumps, f.result.rejectRoute ? [] : [jump]);
+    v.aboutToDisappear();
+  });
+}
 (async () => {
   for (const { name, run } of tests) {
     await run();
