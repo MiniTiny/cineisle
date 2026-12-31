@@ -70,6 +70,7 @@ export interface PlaybackOwner {
 }
 interface PlaybackStopState { position: number; played?: boolean; viewedAt?: number }
 interface DownloadStopReport { position: PendingPosition; played?: boolean }
+interface InFlightDownloadReport { stop?: DownloadStopReport }
 interface DownloadChange { stopping: boolean; retiredAgentId?: string }
 interface DownloadRetry { record: DownloadRecord; current: () => boolean; change: DownloadChange }
 interface DownloadBindingOwner { client: JellyfinClient; local: LocalStore; agentId: string }
@@ -182,6 +183,7 @@ export class AppService {
   private static mutations: Map<string, Promise<void>> = new Map();
   private static latestEdits: Map<string, number> = new Map();
   private static playbackStops: Map<string, Promise<void>> = new Map();
+  private static downloadReports: WeakMap<PlaybackRoute, InFlightDownloadReport> = new WeakMap();
   private static polling: boolean = false;
   private static downloadRefreshClient: JellyfinClient | undefined = undefined;
   private static downloadRefreshLocal: LocalStore | undefined = undefined;
@@ -2097,6 +2099,8 @@ export class AppService {
       if (!permitted()) { return; }
       // Version discovery can yield after admission to the account transfer queue.
       const superseded = new Error('sync_superseded');
+      const flight: InFlightDownloadReport = {};
+      if (!stop) { AppService.downloadReports.set(route, flight); }
       try {
         await transmit(async (): Promise<void> => {
           if (!permitted()) { throw superseded; }
@@ -2108,11 +2112,19 @@ export class AppService {
           store.update((next: ExperienceState) => AppService.deferReplay(next, e as Error),
             (next: ExperienceState): boolean => !next.syncBlocked && !PendingWork.playingOnline(next, stop.position.id) &&
               ExperienceStore.ownsPlayback(next, stop.position, stop.played));
-        } else if (!stop && authorizationFailure(e as Error) && active()) {
-          store.update((next: ExperienceState) => { next.syncBlocked = true; });
+        } else if (!stop && authorizationFailure(e as Error) && owner.active() && AppService.playbackDownload(route)) {
+          // A request already on the wire can be refused after going offline or closing the player.
+          // After exit only the exact stop for this route may inherit the refusal.
+          const stopped = flight.stop;
+          store.update((next: ExperienceState) => { next.syncBlocked = true; }, (next: ExperienceState): boolean => {
+            if (next.syncBlocked || PendingWork.playingOnline(next, route.item.Id)) { return false; }
+            return stopped ? ExperienceStore.ownsPlayback(next, stopped.position, stopped.played) : current();
+          });
         }
         if (sample && owned()) { store.recordDownloadReport(sample, false); }
         throw e as Error;
+      } finally {
+        if (AppService.downloadReports.get(route) === flight) { AppService.downloadReports.delete(route); }
       }
       // A failed local acknowledgement is distinct from a refused HTTP request.
       if (stop && owned()) { store.acknowledgePlayback(stop.position, stop.played); }
@@ -2126,14 +2138,16 @@ export class AppService {
   static recordOfflineStop(item: MediaItem, position: number, duration: number, route?: PlaybackRoute): Promise<void> | undefined {
     const stop = AppService.playbackStopState(position, duration);
     const client = AppService.client, store = AppService.experience;
-    if (!route || !client || !store || !MediaIdentity.same(route.item.Id, item.Id) || !AppService.canReportDownload(client, route)) {
-      AppService.persistOfflinePosition(item, stop.position, stop.played, stop.viewedAt);
-      return undefined;
-    }
-    // Before returning to detail, save the normalized pair. Hold it out of replay until the raw stop settles.
-    const saved = AppService.persistOfflinePosition(item, stop.position, stop.played, stop.viewedAt, false, true);
-    if (!saved) { return undefined; }
-    return AppService.sendDownloadStop(client, store, route, saved, position, stop.played);
+    const matching = route && MediaIdentity.same(route.item.Id, item.Id) ? route : undefined;
+    const report = !!matching && !!client && !!store && AppService.canReportDownload(client, matching);
+    // Keep a raw stop out of replay while it waits for the account transfer lock.
+    const saved = AppService.persistOfflinePosition(item, stop.position, stop.played, stop.viewedAt, false, report);
+    if (!saved || !matching) { return undefined; }
+    // The same route can be replayed before a prior response arrives. Bind only the first exit.
+    const flight = AppService.downloadReports.get(matching);
+    if (flight && !flight.stop) { flight.stop = { position: saved, played: stop.played }; }
+    if (!report || !client || !store) { return undefined; }
+    return AppService.sendDownloadStop(client, store, matching, saved, position, stop.played);
   }
   private static async sendDownloadStop(client: JellyfinClient, store: ExperienceStore, route: PlaybackRoute,
     saved: PendingPosition, position: number, played?: boolean): Promise<void> {

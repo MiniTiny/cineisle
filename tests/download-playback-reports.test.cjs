@@ -142,6 +142,100 @@ test('a file switch settles the old item before the new load', async () => {
   assert.deepEqual(f.events().slice(2), ['Stopped']);
   assert.deepEqual(f.calls.at(-1).body, {ItemId: 'movie', PositionTicks: 370000000});
 });
+// A connectivity change can happen after the request is on the wire but before the response.
+async function holdReport(phase, code) {
+  const entered = gate(), reply = gate();
+  const f = await open({response: async event => {
+    if (event !== phase) return 204;
+    entered.resolve(); await reply.promise; return code;
+  }});
+  f.n.emit('timeUpdate', 32000);
+  await entered.promise;
+  const finish = async () => {
+    reply.resolve(); await f.p.controller.reports;
+    await f.local.transfer(async () => {});
+  };
+  return {f, finish};
+}
+for (const phase of ['Start', 'Progress']) for (const mode of ['disconnected', 'manual']) {
+  for (const code of [401, 403]) test(phase + ' keeps a late refusal across ' + mode + ' ' + code, async () => {
+    const {f, finish} = await holdReport(phase, code);
+    if (mode === 'manual') f.store.update(s => { s.offline = true; });
+    else NetworkPolicy.networkAvailable = () => false;
+    await finish();
+    assert.equal(fixture.cold().pending.syncBlocked, true);
+    assert.equal(f.store.snapshot().positions[0].reportedProgress, undefined);
+    NetworkPolicy.networkAvailable = () => true;
+    f.store.update(s => { s.offline = false; });
+    await f.tick(39); await f.exit();
+    assert.deepEqual(f.events(), phase === 'Start' ? ['Start'] : ['Start', 'Progress']);
+    assert.deepEqual(fixture.ticks(), Array(3).fill(390000000));
+    assert.equal(fixture.cold().pending.syncBlocked, true);
+  });
+}
+for (const phase of ['Start', 'Progress']) for (const mode of ['connected', 'disconnected', 'completed']) {
+  test(phase + ' refusal after exit protects the final stop when ' + mode, async () => {
+    const {f, finish} = await holdReport(phase, 403);
+    if (mode === 'disconnected') NetworkPolicy.networkAvailable = () => false;
+    if (mode === 'completed') { f.n.change('completed'); await h.settle(); }
+    await fixture.leave(f.p); page = undefined;
+    const before = f.events(), draining = f.flush();
+    await finish(); await draining;
+    NetworkPolicy.networkAvailable = () => true; await f.flush();
+    assert.deepEqual(f.events(), before);
+    const state = fixture.cold().pending;
+    assert.equal(state.syncBlocked, true);
+    assert.equal(state.positions[0].ticks, mode === 'completed' ? 0 : 320000000);
+    assert.equal(state.positions[0].liveDownload, undefined);
+    assert.equal(state.pending.find(e => e.field === 'played').value, mode === 'completed');
+  });
+}
+for (const code of [204, 503]) test('disconnect during Progress preserves the actual result ' + code, async () => {
+  const {f, finish} = await holdReport('Progress', code);
+  NetworkPolicy.networkAvailable = () => false;
+  await finish();
+  const state = fixture.cold().pending;
+  assert.ok(!state.syncBlocked);
+  assert.equal(PendingWork.countItems(state), code === 204 ? 0 : 1);
+  assert.equal(state.positions[0].ticks, 320000000);
+  NetworkPolicy.networkAvailable = () => true;
+  await f.tick(39); await f.exit();
+  assert.deepEqual(f.events(), ['Start', 'Progress', 'Progress', 'Stopped']);
+});
+for (const change of ['account', 'token', 'file', 'online', 'same-file', 'other-file']) {
+  test('an obsolete download refusal cannot block ' + change, async () => {
+    const {f, finish} = await holdReport('Progress', 403);
+    if (change === 'account') A.useClient(new JellyfinClient({...f.client.session, userId: 'new-owner'}, '10.10.0'));
+    if (change === 'token') f.client.session.token = 'changed';
+    if (change === 'file') A.downloads[0].path += '.removed';
+    if (change === 'online') A.recordOnlineProgress(f.client, f.route.item, 47000);
+    const second = change.endsWith('-file') ? await secondDownload(f, false, change === 'same-file') : undefined;
+    try {
+      if (second) { now += 6000; second.n.emit('timeUpdate', 32000); }
+      await finish();
+      assert.ok(!f.store.snapshot().syncBlocked);
+      assert.ok(!A.experience.snapshot().syncBlocked);
+      if (second) assert.equal(A.experience.snapshot().positions[0].ticks, 320000000);
+    } finally { if (second) await fixture.leave(second.p); }
+  });
+}
+test('two exits on the same route cannot transfer a late refusal to the second stop', async () => {
+  const {f, finish} = await holdReport('Progress', 403);
+  await fixture.leave(f.p); page = undefined;
+  const first = f.store.snapshot().positions[0];
+  const second = await fixture.start(f.route);
+  second.p.autoNext = false;
+  now += 6000; second.n.emit('timeUpdate', 32000);
+  await fixture.leave(second.p);
+  const latest = f.store.snapshot().positions[0];
+  assert.notEqual(latest.revision, first.revision);
+  assert.equal(latest.ticks, first.ticks);
+  await finish(); await second.p.controller.reports;
+  await f.local.transfer(async () => {});
+  assert.ok(!f.store.snapshot().syncBlocked);
+  assert.deepEqual(f.events(), ['Start', 'Progress', 'Stopped']);
+  assert.deepEqual(f.store.snapshot().positions, []);
+});
 for (const code of [401, 403]) test('a refusal blocks automatic retries through exit ' + code, async () => {
   const f = await open({response: e => e === 'Progress' ? code : 204});
   await f.tick(32); assert.equal(f.store.snapshot().syncBlocked, true);
