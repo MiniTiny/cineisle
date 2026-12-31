@@ -18,6 +18,41 @@ function view(props = {}, renderer) {
     captionStyle: style, captionRaster: { render: request => { requests.push(request); return renderer ? renderer(request) : Promise.resolve(measured(request.width)); } }, ...props });
   f.view.aboutToAppear(); return { ...f, requests };
 }
+// At the right edge, the initial and final widths can both be 18 px before and
+// after a base font change. CSS fixes the glyph size, but not the window padding.
+function fixedLabel(fontSize, renderer) {
+  const style = new CaptionRenderStyle(); style.system = true; style.window = '#FF2040D0';
+  return view({ canvasWidth: 925, canvasHeight: 498, fontSize, captionStyle: style,
+    cue: cue('line:20%,center position:98%,start', '7', '::cue {font-size:14px;}') },
+    renderer || (request => Promise.resolve(measured(request.width, 18, 18, 9))));
+}
+test('changing system size repaints an unchanged fixed-pixel cue without a new timestamp', async () => {
+  const f = fixedLabel(49);
+  try {
+    await settle();
+    assert.equal(f.view.windowBox.width, 24);
+    const original = f.view.cue;
+    f.view.fontSize = 73.5; f.view.schedule(); await settle();
+    assert.equal(f.view.windowBox.width, 27); assert.equal(f.view.windowBox.left, 898);
+    assert.strictEqual(f.view.cue, original);
+    f.view.fontSize = 49; f.view.schedule(); await settle();
+    assert.equal(f.view.windowBox.width, 24); assert.equal(f.view.windowBox.left, 901);
+    f.view.schedule(); await settle();
+    assert.deepEqual(f.requests.map(r => [r.width, r.runs[0].size]), [[18, 14], [18, 14], [18, 14]]);
+  } finally { f.view.aboutToDisappear(); }
+});
+test('a delayed fixed-pixel render cannot publish stale padding after successive size changes', async () => {
+  const wait = deferred(); let calls = 0;
+  const f = fixedLabel(49, r => ++calls === 1 ? wait.promise : Promise.resolve(measured(r.width, 18, 18, 9)));
+  try {
+    f.view.fontSize = 60; f.view.schedule();
+    f.view.fontSize = 73.5; f.view.schedule();
+    wait.resolve(measured(18, 18, 18, 9)); await settle();
+    assert.equal(f.view.windowBox.width, 27);
+    assert.equal(calls, 2);
+    assert.equal(f.events.filter(e => e[0] === 'captionDecode').length, 1);
+  } finally { f.view.aboutToDisappear(); }
+});
 test('shared positioned wrapper dispatches VTT independently of ASS anchors', () => {
   const f = render('PositionedCaption', { cue: cue('line:20% align:start'), canvasWidth: 760, canvasHeight: 280 });
   const child = f.childViews.find(v => v.constructor.name === 'WebVttCaption');
