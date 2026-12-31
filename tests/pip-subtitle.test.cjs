@@ -402,6 +402,81 @@ test('script and dual decorations survive page/system/PiP same-text updates and 
   await p.system.stopPiP();await p.system.startPiP();assert.equal(window.captionNode.builderNode.params.runs[0].baselines[0].direction,-1);
   await p.controller.selectSubtitle('');assert.equal(window.captionNode.builderNode.params.runs.length,0);
 });
+function windowCues() {
+  const { parseWebVtt } = load('utils/WebVtt.ts');
+  const { subtitleContentAt } = load('utils/Playback.ts');
+  const document = 'WEBVTT\n\n00:00.000 --> 00:04.000 position:50%,center align:start\nABC\nשלום\n\n' +
+    '00:00.000 --> 00:04.000 line:0 position:50%,center align:end\nhello\n\n';
+  return subtitleContentAt(parseWebVtt(document), 1000).positioned;
+}
+function viewport(params) { return [params.inset, params.width, params.height]; }
+test('PiP reserves the rounded corners for the entire WebVTT track without rewriting the cues', () => {
+  const { c } = caption(), cues = windowCues(), original = JSON.stringify(cues);
+  assert.equal(cues.length, 2);
+  c.setText('', [], cues); c.aboutToResize({ width: 195, height: 110 });
+  const { params } = c.makeNode(sdk.uiContext()).builderNode;
+  assert.deepEqual(viewport(params), [5.5, 184, 99]);
+  assert.equal(params.fontSize, 10); assert.strictEqual(params.positioned, cues);
+  assert.equal(JSON.stringify(cues), original);
+});
+test('paused WebVTT keeps one inset through resize, detachment and another window', () => {
+  const { c } = caption(); c.setText('', [], windowCues());
+  const node = c.makeNode(sdk.uiContext()).builderNode;
+  assert.deepEqual(viewport(node.params), [0, 0, 0]);
+  c.aboutToResize({ width: 320, height: 180 });
+  assert.deepEqual(viewport(node.params), [9, 302, 162]);
+  c.aboutToResize({ width: 110, height: 110 });
+  assert.deepEqual(viewport(node.params), [5.5, 99, 99]);
+  c.aboutToDisappear();
+  const other = c.makeNode(sdk.uiContext()).builderNode;
+  assert.deepEqual(viewport(other.params), [5.5, 99, 99]);
+  c.aboutToResize({ width: 110, height: 180 });
+  assert.deepEqual(viewport(other.params), [5.5, 99, 169]);
+  c.aboutToResize({ width: 360, height: 360 });
+  assert.deepEqual(viewport(other.params), [18, 324, 324]);
+});
+test('tiny PiP dimensions bound both axes and invalid resizes keep the preceding geometry', () => {
+  const { c } = caption(); c.setText('', [], windowCues());
+  const node = c.makeNode(sdk.uiContext()).builderNode;
+  for (const [width, height] of [[1, 5], [9, 1], [12, 12], [48, 90], [90, 48]]) {
+    c.aboutToResize({ width, height });
+    const p = node.params;
+    assert.ok(p.inset > 0 && p.inset < Math.min(width, height) / 2 && p.width > 0 && p.height > 0);
+    assert.equal(p.width + 2 * p.inset, width);
+    assert.equal(p.height + 2 * p.inset, height);
+    c.aboutToResize({ width: Infinity, height: 120 });
+    assert.strictEqual(node.params, p);
+  }
+});
+test('switching away from WebVTT restores SRT and plain layout and leaves the ASS surface intact', () => {
+  const { c } = caption(), cues = windowCues();
+  const { parseSubtitles, subtitleContentAt } = load('utils/Playback.ts');
+  const srtCues = subtitleContentAt(parseSubtitles('1\n00:00 --> 00:10\n{\\an7}TOP\n'), 1000).positioned;
+  assert.equal(srtCues.length, 1);
+  c.aboutToResize({ width: 320, height: 180 });
+  const node = c.makeNode(sdk.uiContext()).builderNode;
+  c.setText('', [], cues);
+  assert.deepEqual(viewport(node.params), [9, 302, 162]);
+  c.setText('', [], srtCues);
+  assert.deepEqual(viewport(node.params), [0, 320, 180]);
+  c.setText('plain'); assert.deepEqual(viewport(node.params), [0, 320, 180]);
+  c.setText('', [], cues); c.setText('');
+  c.setFrame({ bitmap: {}, canvasWidth: 640, canvasHeight: 360, left: 12, top: 20, width: 160, height: 28 });
+  assert.deepEqual(viewport(node.params), [0, 320, 180]);
+  assert.equal(node.params.bounds.left, 6); assert.equal(node.params.bounds.top, 10);
+});
+test('a pending PiP redraw recomputes the latest safe viewport only once', () => {
+  const { c } = caption(); c.setText('', [], windowCues());
+  const node = c.makeNode(sdk.uiContext()).builderNode;
+  withRedrawQueue((pending, flush) => {
+    sdk.failNodeUpdate = true; c.aboutToResize({ width: 320, height: 180 });
+    c.aboutToResize({ width: 195, height: 110 });
+    assert.equal(pending.size, 1);
+    sdk.failNodeUpdate = false; flush();
+    assert.deepEqual(viewport(node.params), [5.5, 184, 99]);
+    assert.equal(node.updates.length, 1);
+  });
+});
 (async () => {
   for (const [name, fn] of tests) {
     h.reset(); owners.length = 0; captions.length = 0; SystemPlayback.current = undefined;
