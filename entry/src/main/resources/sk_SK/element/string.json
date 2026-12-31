@@ -2827,6 +2827,22 @@
     {
       "name": "connect_server",
       "value": "Pripojiť sa k serveru"
+    },
+    {
+      "name": "artwork_poster",
+      "value": "Plagát"
+    },
+    {
+      "name": "artwork_backdrop",
+      "value": "Obrázok na pozadí"
+    },
+    {
+      "name": "artwork_still",
+      "value": "Záber z epizódy"
+    },
+    {
+      "name": "artwork_portrait",
+      "value": "Portrét"
     }
   ]
 }

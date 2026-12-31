@@ -2827,6 +2827,22 @@
     {
       "name": "connect_server",
       "value": "Kết nối với máy chủ"
+    },
+    {
+      "name": "artwork_poster",
+      "value": "Áp phích"
+    },
+    {
+      "name": "artwork_backdrop",
+      "value": "Ảnh nền"
+    },
+    {
+      "name": "artwork_still",
+      "value": "Cảnh trong tập phim"
+    },
+    {
+      "name": "artwork_portrait",
+      "value": "Ảnh chân dung"
     }
   ]
 }

@@ -2827,6 +2827,22 @@
     {
       "name": "connect_server",
       "value": "Verbinding maken met server"
+    },
+    {
+      "name": "artwork_poster",
+      "value": "Filmposter"
+    },
+    {
+      "name": "artwork_backdrop",
+      "value": "Achtergrondafbeelding"
+    },
+    {
+      "name": "artwork_still",
+      "value": "Scène uit de aflevering"
+    },
+    {
+      "name": "artwork_portrait",
+      "value": "Portret"
     }
   ]
 }

@@ -2827,6 +2827,22 @@
     {
       "name": "connect_server",
       "value": "Connect to server"
+    },
+    {
+      "name": "artwork_poster",
+      "value": "Poster"
+    },
+    {
+      "name": "artwork_backdrop",
+      "value": "Backdrop"
+    },
+    {
+      "name": "artwork_still",
+      "value": "Episode still"
+    },
+    {
+      "name": "artwork_portrait",
+      "value": "Portrait"
     }
   ]
 }

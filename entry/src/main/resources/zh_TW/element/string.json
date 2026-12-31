@@ -2827,6 +2827,22 @@
     {
       "name": "connect_server",
       "value": "連線至伺服器"
+    },
+    {
+      "name": "artwork_poster",
+      "value": "海報"
+    },
+    {
+      "name": "artwork_backdrop",
+      "value": "背景圖"
+    },
+    {
+      "name": "artwork_still",
+      "value": "單集劇照"
+    },
+    {
+      "name": "artwork_portrait",
+      "value": "人物肖像"
     }
   ]
 }

@@ -2827,6 +2827,22 @@
     {
       "name": "connect_server",
       "value": "Connetti al server"
+    },
+    {
+      "name": "artwork_poster",
+      "value": "Locandina"
+    },
+    {
+      "name": "artwork_backdrop",
+      "value": "Immagine di sfondo"
+    },
+    {
+      "name": "artwork_still",
+      "value": "Fotogramma dell’episodio"
+    },
+    {
+      "name": "artwork_portrait",
+      "value": "Ritratto"
     }
   ]
 }

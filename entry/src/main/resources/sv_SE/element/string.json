@@ -2827,6 +2827,22 @@
     {
       "name": "connect_server",
       "value": "Anslut till server"
+    },
+    {
+      "name": "artwork_poster",
+      "value": "Affisch"
+    },
+    {
+      "name": "artwork_backdrop",
+      "value": "Bakgrundsbild"
+    },
+    {
+      "name": "artwork_still",
+      "value": "Scenbild från avsnittet"
+    },
+    {
+      "name": "artwork_portrait",
+      "value": "Porträtt"
     }
   ]
 }
