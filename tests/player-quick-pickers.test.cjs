@@ -128,6 +128,20 @@ test('all seven Android rates, actual selected row and session update', () => {
   assert.equal(f.p.speed, 1.75);
   assert.deepEqual(f.calls, [['speed', 1.75], ['sync', true]]);
 });
+for (const kind of ['speed','audio','subtitle']) {
+  test('playing fullscreen shows ' + kind + ' failure above the timeline until retry', () => {
+    const f = screen({ state: 'playing', viewportWidth: 760, viewportHeight: 280 }, 2);
+    f.p.setMessage('selection failed', kind);
+    f.draw();
+    const items = f.nodes();
+    const notices = items.filter(n => n.type === 'Text' && n.args[0] === 'selection failed');
+    const bar = items.find(n => n.type === 'Slider');
+    assert.equal(notices.length, 1);
+    assert.ok(bar && items.indexOf(notices[0]) < items.indexOf(bar));
+    assert.ok(f.byId('playerQuick-' + kind));
+    assert.deepEqual(f.calls, []);
+  });
+}
 test('unsupported speed leaves confirmed speed unchanged', () => {
   const f = screen({ controller: { setSpeed: () => false } });
   f.open('speed'); f.row(6)();

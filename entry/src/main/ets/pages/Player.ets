@@ -107,7 +107,7 @@ struct Player {
   @StorageLink('cineIsleLocked') @Watch('windowStateChanged') locked: boolean = true;
   @State route: PlaybackRoute = new PlaybackRoute();
   @State message: string = '';
-  private trackMessageAudio: boolean | undefined = undefined;
+  @State private selectionIssue: QuickSetting | undefined = undefined;
   @State reportMessage: string = '';
   @State speed: number = PlaybackRate.Normal;
   @State state: string = 'loading';
@@ -323,11 +323,8 @@ struct Player {
       time: (position: number, duration: number) => { if (this.alive) { this.playbackPosition = position; this.duration = duration; const status = this.controller?.snapshot(); this.syncBackend(status); this.speed = status?.speed ?? 1; if (status && status.width > 0 && status.height > 0) { this.videoAspect = status.width / status.height; } this.system?.sync(); if (this.route.offline && (this.state === 'paused' || Date.now() - this.lastOfflineSave >= offlineProgressSaveIntervalMs)) { this.saveOffline(); } } },
       localSubtitles: (route: PlaybackRoute): DownloadSubtitle[] => AppService.playbackSubtitles(playbackClient, route),
       subtitleAllowed: (): boolean => this.ownsPlayback() && !this.locked && AppLock.permit() && !this.system?.isClosed,
-      trackResult: (audio: boolean, message: string) => {
-        if (!this.alive || (!message && this.trackMessageAudio !== audio)) { return; }
-        this.setMessage(message, audio);
-        this.showControls();
-      },
+      trackResult: (audio: boolean, message: string) => this.selectionResult(audio ? 'audio' : 'subtitle', message),
+      speedRejected: () => this.selectionResult('speed', text('speed_failed')),
       subtitleLoading: (key: string, applying: boolean) => {
         if (this.alive) { this.loadingSubtitle = key; this.applyingSubtitle = applying; }
       },
@@ -496,10 +493,16 @@ struct Player {
     } catch (e) { this.settingsMessage = text('player_intro_save_failed'); }
   }
 
-  private setMessage(message: string, audio?: boolean): void {
-    // A late successful selection may only retire its own track type's failure.
-    this.trackMessageAudio = message ? audio : undefined;
+  private setMessage(message: string, selection?: QuickSetting): void {
+    this.selectionIssue = message ? selection : undefined;
     this.message = message;
+  }
+
+  private selectionResult(kind: QuickSetting, message: string): void {
+    // A successful retry can only dismiss the same operation's failure.
+    if (!this.ownsPlayback() || (!message && this.selectionIssue !== kind)) { return; }
+    this.setMessage(message, kind);
+    if (this.ownsVisiblePlayer()) { this.showControls(); }
   }
 
   private showPreferences(value: PlaybackPreferences): void {
@@ -562,6 +565,7 @@ struct Player {
     this.system = new SystemPlayback(getContext(this) as common.UIAbilityContext, this.controller, this.surface, this.route, {
       changed: (state: SystemPlayerState) => { if (this.alive) { this.systemReady = state.ready; this.backgroundEnabled = state.backgroundEnabled; this.pipSupported = state.pipSupported; const changedPiP = this.pipActive !== state.pipActive; this.pipActive = state.pipActive; if (changedPiP) { this.invalidateMenus(); if (this.pipActive) { ++this.playbackVisit; this.cancelGesture(); this.clearIntro(); this.clearTrickplay(); } else if (this.visible) { this.restoreIntro(); this.restoreTrickplay(); } } this.syncWindow(); } },
       error: (message: string) => { if (this.alive) { this.setMessage(message); } },
+      speedRejected: () => this.selectionResult('speed', text('speed_failed')),
       speedChanged: (speed: number) => {
         if (!this.ownsPlayback()) { return; }
         // A newer session selection owns the rate even when it also selects 2x.
@@ -570,6 +574,7 @@ struct Player {
           this.gestureHint = '';
         }
         this.speed = speed;
+        this.selectionResult('speed', '');
       },
       next: async (request?: SystemQueueRequest) => { await this.next(false, false, request); },
       previous: async (request?: SystemQueueRequest) => { await this.next(false, true, request); },
@@ -1062,6 +1067,7 @@ struct Player {
   private applySpeed(speed: number, temporary: boolean = false): boolean {
     if (!this.controller?.setSpeed(speed, temporary)) { return false; }
     this.speed = speed;
+    this.selectionResult('speed', '');
     this.system?.sync(true);
     return true;
   }
@@ -2049,15 +2055,16 @@ struct Player {
     }.id('playerTransport').direction(Direction.Ltr).width('100%').constraintSize({ maxWidth: 480 })
   }
 
-  private prioritizePausedNotice(): boolean {
-    return this.immersive && this.state === 'paused' && !this.options && this.hasPlaybackNotice();
+  private prioritizePlaybackNotice(): boolean {
+    return this.immersive && !this.options &&
+      (this.selectionIssue !== undefined || (this.state === 'paused' && this.hasPlaybackNotice()));
   }
 
   @Builder
   private playbackControls() {
     Scroll() {
       Column({ space: 12 }) {
-        if (this.prioritizePausedNotice()) { this.playbackNotices() }
+        if (this.prioritizePlaybackNotice()) { this.playbackNotices() }
         if (this.canSkipIntro()) { BrandButton({ label: $r('app.string.player_skip_intro'), icon: $r('app.media.player_next'), onSelect: this.introAction() }) }
         Column({ space: 12 }) {
           if (this.state !== 'error') {
@@ -2100,7 +2107,7 @@ struct Player {
           this.languageOptions()
           this.queueOptions()
         }
-        if (!this.prioritizePausedNotice()) { this.playbackNotices() }
+        if (!this.prioritizePlaybackNotice()) { this.playbackNotices() }
         Text(this.route.offline ? $r('app.string.offline_playback') : $r('app.string.direct_play_hint'))
           .fontColor(this.palette.muted).fontSize(12).width('100%')
       }.padding({ left: 12, right: 12, bottom: 12 }).width('100%').alignItems(HorizontalAlign.Start)

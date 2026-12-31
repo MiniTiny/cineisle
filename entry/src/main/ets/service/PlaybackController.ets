@@ -31,6 +31,7 @@ export interface PlayerView {
   trackResult?: (audio: boolean, message: string) => void;
   caption?: (value: SubtitleContent) => void;
   error: (message: string) => void;
+  speedRejected?: () => void;
   reportError: (failed: boolean) => void;
   complete: () => void;
   beforePlay?: () => Promise<boolean>;
@@ -1357,7 +1358,8 @@ export class PlaybackController {
         this.player.setSpeed(nativePlaybackSpeed(rate)!);
       }
     } catch (e) {
-      this.view.error(text('speed_failed'));
+      if (this.view.speedRejected) { this.view.speedRejected(); }
+      else { this.view.error(text('speed_failed')); }
       return false;
     }
     this.rate = rate;

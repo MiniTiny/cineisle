@@ -243,6 +243,77 @@ for (const selected of [0.75, 2]) {
     assert.deepEqual(published(), [selected, selected, selected]);
   });
 }
+for (const retry of ['page', 'session']) {
+  test('a successful ' + retry + ' rate change retires a native failure and restores auto-hide', async () => {
+    const { p, n, session, published } = await speedPage();
+    assert.equal(p.state, 'playing');
+    p.immersive = true;
+    const original = n.setSpeed;
+    n.setSpeed = () => { throw Error('refused'); };
+    if (retry === 'page') await command(session, 'setSpeed', 1.75);
+    else p.changeSpeed(1.75);
+    assert.equal(p.message, 'speed_failed');
+    assert.equal(p.canHideControls(), false);
+    n.setSpeed = original;
+    if (retry === 'page') p.changeSpeed(1.25);
+    else await command(session, 'setSpeed', 1.25);
+    await settle();
+    assert.equal(p.message, '');
+    assert.equal(p.canHideControls(), true);
+    assert.notEqual(p.hideTimer, -1);
+    assert.deepEqual(published(), [1.25, 1.25, 1.25]);
+    p.clearHide();
+  });
+}
+test('invalid session rate while paused reveals a recoverable error without playing', async () => {
+  const { p, session, published } = await speedPage();
+  p.immersive = true;
+  await command(session, 'pause');
+  p.singleTap();
+  assert.equal(p.controlsVisible, false);
+  await command(session, 'setSpeed', 3);
+  assert.equal(p.message, 'speed_failed');
+  assert.equal(p.controlsVisible, true);
+  p.changeSpeed(1.5);
+  await settle();
+  assert.equal(p.message, '');
+  assert.deepEqual(published(), [1.5, 1.5, 1.5]);
+  p.singleTap();
+  assert.equal(p.controlsVisible, false);
+  assert.equal(p.state, 'paused');
+});
+test('rate and track successes only dismiss their own failures, even with identical text', async () => {
+  const { p, session } = await speedPage();
+  const callbacks = p.controller.view;
+  await command(session, 'setSpeed', 3);
+  callbacks.trackResult(false, '');
+  assert.equal(p.message, 'speed_failed');
+  callbacks.trackResult(true, 'speed_failed');
+  await command(session, 'setSpeed', 1.5);
+  callbacks.trackResult(false, '');
+  assert.equal(p.message, 'speed_failed');
+  callbacks.trackResult(true, '');
+  assert.equal(p.message, '');
+  await command(session, 'setSpeed', 3);
+  callbacks.error('speed_failed');
+  p.changeSpeed(0.75);
+  assert.equal(p.message, 'speed_failed');
+  p.clearHide();
+});
+test('recovering from a rejected hold does not leave the speed error over the next boost', async () => {
+  const { p, n } = await speedPage();
+  const original = n.setSpeed;
+  n.setSpeed = () => { throw Error('refused'); };
+  p.holdSpeed(200, 150);
+  assert.equal(p.message, 'speed_failed');
+  n.setSpeed = original;
+  p.holdSpeed(200, 150);
+  assert.equal(p.speed, 2);
+  assert.equal(p.message, '');
+  p.cancelGesture();
+  assert.equal(p.speed, 1);
+  p.clearHide();
+});
 test('rejected page, system and hold commands retain the selected rate through source replacement', async () => {
   const { p, n, session, published } = await speedPage();
   p.changeSpeed(1.25);
