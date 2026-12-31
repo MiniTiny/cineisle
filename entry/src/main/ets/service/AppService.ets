@@ -55,7 +55,7 @@ import { offlineStopState } from '../utils/OfflinePlayback';
 import { CachedPlaybackHistory } from '../utils/CachedPlaybackHistory';
 import { DiscoveredServer } from '../utils/ServerDiscovery';
 import { AccountSummary, ServerProfile, captureSessionIdentity, sessionKey, addresses, addVerifiedAddress, canRemoveAddress, sameServerProfile } from '../utils/Accounts';
-import { ExperienceStore } from './ExperienceStore';
+import { ExperienceStore, PlaybackRead } from './ExperienceStore';
 import { PendingSync, SyncOwner } from './PendingSync';
 import { CatalogWork } from './CatalogWork';
 import { CatalogRunner } from './CatalogRunner';
@@ -92,6 +92,34 @@ class PlaybackLookup implements ClientRead {
   private cancelled: boolean = false;
   private readonly active: () => boolean;
   private readonly visit?: ClientRead;
+  private releaseRead?: () => void;
+  private confirmations?: PlaybackRead;
+
+  // A single initial selection can span Next Up, several episode pages and
+  // PlaybackInfo. Source changes inside an existing player use its own clock.
+  static async select<T>(visit: ClientRead | undefined, resolve: (read: PlaybackLookup) => Promise<T>): Promise<T> {
+    const read = PlaybackLookup.begin(visit);
+    const store = AppService.experience;
+    if (AppService.local && store) {
+      read.confirmations = new PlaybackRead();
+      read.releaseRead = store.trackPlaybackRead(read.confirmations);
+    }
+    try {
+      const result = await resolve(read);
+      read.checkRead();
+      return result;
+    } finally { read.finishSelection(); }
+  }
+
+  private finishSelection(): void {
+    this.releaseRead?.();
+    this.releaseRead = undefined;
+    this.confirmations = undefined;
+  }
+
+  playbackState(): ExperienceState | undefined {
+    return AppService.experience?.snapshot('playback', this.confirmations);
+  }
 
   static begin(visit?: ClientRead): PlaybackLookup {
     const lookup = visit instanceof PlaybackLookup ? visit : new PlaybackLookup(visit);
@@ -106,6 +134,7 @@ class PlaybackLookup implements ClientRead {
       visit.cancel = (): void => {
         if (this.cancelled) { return; }
         this.cancelled = true;
+        this.finishSelection();
         this.cancel?.();
       };
     }
@@ -760,17 +789,19 @@ export class AppService {
   static async movieVersionPlayback(item: MediaItem, version: MoviePlaybackVersion, restart: boolean,
     visit?: ClientRead): Promise<PlaybackRoute> {
     if (item.Type !== 'Movie' || item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
-    const read = PlaybackLookup.begin(visit);
     const record = version.download;
     if (record) {
+      PlaybackLookup.begin(visit);
       if (record.path !== version.downloadPath || (record.mediaSourceId ?? '') !== version.sourceId) {
         throw new Error('next_not_downloaded');
       }
       return AppService.playbackStart(AppService.selectedFilePlayback(item, record, item.MediaSources ?? []), restart);
     }
-    const route = await AppService.playback(item, version.sourceId, false, item.MediaSources ?? [], read);
-    read.checkRead();
-    return AppService.playbackStart(route, restart);
+    return PlaybackLookup.select<PlaybackRoute>(visit, async (read: PlaybackLookup) => {
+      const route = await AppService.playback(item, version.sourceId, false, item.MediaSources ?? [], read);
+      read.checkRead();
+      return AppService.playbackStart(route, restart, read);
+    });
   }
 
   static selectedFilePlayback(item: MediaItem, record: DownloadRecord, serverChoices: MediaSource[]): PlaybackRoute {
@@ -938,13 +969,18 @@ export class AppService {
 
   static async detailPlayback(item: MediaItem, sourceId: string = '', offline: boolean = false, restart: boolean = false, downloadPath: string = '',
     visit?: ClientRead): Promise<PlaybackRoute> {
-    const read = PlaybackLookup.begin(visit);
+    return PlaybackLookup.select<PlaybackRoute>(visit, (read: PlaybackLookup) =>
+      AppService.prepareDetail(item, sourceId, offline, restart, downloadPath, read));
+  }
+
+  private static async prepareDetail(item: MediaItem, sourceId: string, offline: boolean, restart: boolean,
+    downloadPath: string, read: PlaybackLookup): Promise<PlaybackRoute> {
     if (item.PlayAccess === 'None') { throw new Error('play_not_allowed'); }
     let target = item;
     let onlineQueue = false;
     let fromNextUp = false;
     const checkNextUp = (episode: MediaItem): void => {
-      if (fromNextUp && seriesCompletionPending(episode.Id, AppService.experience?.snapshot('playback'))) {
+      if (fromNextUp && seriesCompletionPending(episode.Id, read.playbackState())) {
         throw new Error('no_playable_episode');
       }
     };
@@ -967,7 +1003,7 @@ export class AppService {
         try {
           const next = await AppService.requireClient().nextUp(seriesId, NextUpRequests.candidateLimit, read);
           read.checkRead();
-          episode = firstSeriesNextUp(next, seriesId, AppService.experience?.snapshot('playback'));
+          episode = firstSeriesNextUp(next, seriesId, read.playbackState());
           fromNextUp = episode !== undefined;
           // Only an empty server result permits a fresh start from the full series.
           if (!episode && next.length > 0) { throw new Error('no_playable_episode'); }
@@ -995,7 +1031,7 @@ export class AppService {
           if (AppService.experience?.snapshot().offline) { throw new Error('offline_mode_enabled'); }
           if (episode) { checkNextUp(episode); }
           const route = AppService.downloadedStart(item, seriesId, seasonId, episode, sourceId, error);
-          return AppService.playbackStart(route, restart);
+          return AppService.playbackStart(route, restart, read);
         }
       }
       read.checkRead();
@@ -1015,12 +1051,13 @@ export class AppService {
     // A temporary NextUp or catalog fallback changes the file, not the queue chosen at entry.
     if (onlineQueue && !chosen && result.offline) { result.onlineEpisodeQueue = true; }
     checkNextUp(result.item);
-    return AppService.playbackStart(result, restart);
+    return AppService.playbackStart(result, restart, read);
   }
 
-  private static playbackStart(result: PlaybackRoute, restart: boolean): PlaybackRoute {
+  private static playbackStart(result: PlaybackRoute, restart: boolean, read?: PlaybackLookup): PlaybackRoute {
     // Resolve the initial position after source selection. An in-player switch supplies its own position.
-    result.item = projectAccountItems([result.item], AppService.experience?.snapshot('playback'))[0];
+    const state = read ? read.playbackState() : AppService.experience?.snapshot('playback');
+    result.item = projectAccountItems([result.item], state)[0];
     if (restart) {
       const current = JSON.parse(JSON.stringify(result.item)) as MediaItem;
       if (!current.UserData) { current.UserData = {}; }
@@ -1049,9 +1086,14 @@ export class AppService {
   }
   private static async adjacentPlayback(route: PlaybackRoute, previous: boolean,
     visit?: ClientRead): Promise<PlaybackRoute | undefined> {
+    if (route.item.Type !== 'Episode') { return undefined; }
+    return PlaybackLookup.select<PlaybackRoute | undefined>(visit, (read: PlaybackLookup) =>
+      AppService.prepareAdjacent(route, previous, read));
+  }
+
+  private static async prepareAdjacent(route: PlaybackRoute, previous: boolean,
+    read: PlaybackLookup): Promise<PlaybackRoute | undefined> {
     const item = route.item;
-    if (item.Type !== 'Episode') { return undefined; }
-    const read = PlaybackLookup.begin(visit);
     let localOnly = AppService.localPlaybackQueue(route);
     const catalog: MediaItem[] = [];
     let episodes: MediaItem[] = [];
@@ -1101,7 +1143,7 @@ export class AppService {
       result.onlineEpisodeQueue = true;
       if (!filesOnly) { result.sources = next.MediaSources ?? []; }
     }
-    return AppService.playbackStart(result, false);
+    return AppService.playbackStart(result, false, read);
   }
 
   static trickplay(id: string, offline: boolean, allowed: () => boolean): BifTicket | undefined {

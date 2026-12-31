@@ -78,6 +78,23 @@ function home(request, options = {}) {
   const start = async () => { controls()[0](); await settle(); draw(); };
   return { c, p, ui, reads, routes, sections, draw, action, controls, loading, preview, start };
 }
+for (const index of [0, 1]) test('home keeps the stop acknowledged while preparing card ' + index, async check => {
+  const gate = h.deferred(), x = home(() => gate.promise);
+  x.controls()[index](); await settle();
+  const item = x.sections[index].items[0];
+  assert.deepEqual(x.reads, [item.Id]);
+  await A.reportPlaybackStop(x.c, item, 60000, 120000, async () => {});
+  const pending = A.experience.snapshot().positions;
+  gate.resolve(ready()); await settle();
+  check(() => {
+    assert.deepEqual(pending, []);
+    assert.equal(x.routes.length, 1);
+    assert.equal(x.routes[0].params.item.Id, item.Id);
+    assert.equal(x.routes[0].params.item.UserData.PlaybackPositionTicks, 600000000);
+    assert.equal(A.experience.playbackReads.size, 0);
+  });
+});
+
 function deny(x, index) {
   const sections = structuredClone(x.sections);
   sections[index].items[0].PlayAccess = 'None';

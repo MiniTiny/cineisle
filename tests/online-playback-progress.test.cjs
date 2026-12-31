@@ -57,6 +57,109 @@ function progressHttp(f, code) {
   return calls;
 }
 for (const entry of ['movie', 'episode', 'version']) {
+  for (const [ms, ticks, played] of [[3000, 0, false], [60000, 600000000, false], [115000, 0, true]]) {
+    test('confirmed stop during source lookup for ' + entry + ' at ' + ms, async () => {
+      const f = setup(), gate = hold();
+      const item = {...f.item, Id: '00000000-0000-0000-0000-0000000000AB', MediaSources: [{Id: 'remote'}],
+        UserData: {PlaybackPositionTicks: 350000000, Played: false}};
+      if (entry === 'episode') Object.assign(item, {Type: 'Episode', SeriesId: 'series', SeasonId: 'season'});
+      const alias = {...item, Id: item.Id.replaceAll('-', '').toLowerCase()};
+      f.client.playbackInfo = () => gate.promise;
+      f.client.stream = () => 'fixture-stream';
+      const prepare = () => entry === 'version' ? A.movieVersionPlayback(item, {sourceId: 'remote'}, false) :
+        A.detailPlayback(item, 'remote');
+      const first = prepare();
+      await A.reportPlaybackStop(f.client, alias, ms, 120000, async () => {});
+      const state = f.store.snapshot();
+      assert.deepEqual(state.positions, []); assert.deepEqual(state.pending, []);
+      const later = prepare();
+      gate.resolve({MediaSources: item.MediaSources});
+      const route = await first;
+      assert.equal(route.item.UserData.PlaybackPositionTicks, ticks);
+      assert.equal(route.item.UserData.Played, played);
+      assert.equal(route.item.Id, item.Id); assert.equal(route.mediaSourceId, 'remote');
+      assert.equal((await later).item.UserData.PlaybackPositionTicks, 350000000);
+      assert.equal(item.UserData.PlaybackPositionTicks, 350000000);
+      assert.deepEqual(f.store.snapshot(), state);
+      assert.equal(f.store.playbackReads.size, 0);
+      const {p, n} = await fixture.start(route); players.push(p);
+      assert.deepEqual(n.calls.filter(c => c[0] === 'seek').map(c => c[1]), ticks ? [60000] : []);
+    });
+  }
+}
+
+for (const action of ['restart', 'live', 'new stop', 'cancel', 'failure', 'logout']) {
+  test('source confirmation yields to ' + action, async () => {
+    const f = setup(), gate = hold(), visit = {current: () => true};
+    f.client.playbackInfo = async () => {
+      await gate.promise;
+      if (action === 'failure') throw Error('network_failed');
+      return {MediaSources: [{Id:'remote'}]};
+    };
+    f.client.stream = () => 'fixture-stream';
+    const loading = A.detailPlayback(f.item, 'remote', false, action === 'restart', '', visit);
+    await A.reportPlaybackStop(f.client, f.item, 59000, 120000, async () => {});
+    if (action === 'live') A.recordOnlineProgress(f.client, f.item, 27000);
+    if (action === 'new stop') await A.reportPlaybackStop(f.client, f.item, 27000, 120000, async () => {});
+    if (action === 'cancel') { visit.cancel(); assert.equal(f.store.playbackReads.size, 0); }
+    if (action === 'logout') A.useClient(new JellyfinClient({...f.client.session, userId: 'other'}, '10.10.0'));
+    gate.resolve();
+    const error = {failure:'network_failed', cancel:'playback_cancelled', logout:'login_required'}[action];
+    if (error) await assert.rejects(loading, {message: error});
+    else assert.equal((await loading).item.UserData.PlaybackPositionTicks, action === 'restart' ? 0 : 270000000);
+    assert.equal(f.store.playbackReads.size, 0);
+  });
+}
+
+function queueEpisode(n) {
+  return {Id:'e'+n, Type:'Episode', Name:'Episode '+n, SeriesId:'series', SeasonId:'season',
+    ParentIndexNumber:1, IndexNumber:n, RunTimeTicks:1200000000, UserData:{PlaybackPositionTicks:350000000}};
+}
+for (const entry of ['next', 'previous', 'season', 'series']) {
+  test(entry + ' honors a confirmed stop during episode paging', async () => {
+    const f = setup(), gate = hold(), entered = hold();
+    const target = queueEpisode(2), source = {...f.play, item:queueEpisode(entry === 'next' ? 1 : 3)};
+    f.client.nextUp = async () => [target];
+    f.client.episodePage = () => { entered.resolve(); return gate.promise; };
+    f.client.playbackInfo = async () => ({MediaSources:[{Id:'remote'}]});
+    f.client.stream = () => 'fixture-stream';
+    const preparing = entry === 'next' ? A.nextPlayback(source) : entry === 'previous' ? A.previousPlayback(source) :
+      A.detailPlayback(entry === 'series' ? {Id:'series', Type:'Series'} : {Id:'season', Type:'Season', SeriesId:'series'});
+    await entered.promise;
+    await A.reportPlaybackStop(f.client, target, 62000, 120000, async () => {});
+    const items = ['next', 'previous'].includes(entry) ? [queueEpisode(1), target, queueEpisode(3)] : [target];
+    gate.resolve({Items:items, TotalRecordCount:items.length});
+    const route = await preparing;
+    assert.equal(route.item.Id, target.Id);
+    assert.equal(route.item.UserData.PlaybackPositionTicks, 620000000);
+    assert.equal(target.UserData.PlaybackPositionTicks, 350000000);
+    assert.equal(f.store.playbackReads.size, 0);
+  });
+}
+
+for (const point of ['nextup', 'queue', 'source', 'replay']) {
+  test('completed Next Up is not reopened during ' + point, async () => {
+    const f = setup(), gate = hold(), entered = hold(), sources = [];
+    const target = queueEpisode(2), other = queueEpisode(3);
+    async function wait(stage) { if (stage === point || (stage === 'source' && point === 'replay')) { entered.resolve(); await gate.promise; } }
+    f.client.nextUp = async () => { await wait('nextup'); return [target, other]; };
+    f.client.episodePage = async () => { await wait('queue'); return {Items:[target, other], TotalRecordCount:2}; };
+    f.client.playbackInfo = async id => { sources.push(id); await wait('source'); return {MediaSources:[{Id:'remote'}]}; };
+    f.client.stream = () => 'fixture-stream';
+    const preparing = A.detailPlayback({Id:'series', Type:'Series'});
+    await entered.promise;
+    await A.reportPlaybackStop(f.client, target, 115000, 120000, async () => {});
+    if (point === 'replay') A.recordOnlineProgress(f.client, target, 27000);
+    gate.resolve();
+    if (point === 'nextup') assert.equal((await preparing).item.Id, other.Id);
+    else if (point === 'replay') assert.equal((await preparing).item.UserData.PlaybackPositionTicks, 270000000);
+    else await assert.rejects(preparing, /no_playable_episode/);
+    assert.deepEqual(sources, point === 'nextup' ? ['e3'] : point === 'queue' ? [] : ['e2']);
+    assert.equal(f.store.playbackReads.size, 0);
+  });
+}
+
+for (const entry of ['movie', 'episode', 'version']) {
   test('initial seek uses the live position after slow source preparation for ' + entry, async () => {
     const f = setup(), gate = hold(), calls = [];
     const item = { ...f.item, UserData: { PlaybackPositionTicks: 40000000 }, MediaSources: [{Id: 'remote'}] };
