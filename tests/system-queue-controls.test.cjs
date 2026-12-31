@@ -391,6 +391,152 @@ for (const error of [false, true]) test(`paused OS navigation keeps intent on ${
   await r.emit(); assert.equal(r.calls(), 1); assert.equal(r.p.route.item.Id, 'e1'); assert.equal(h.nativePlayers.length, 1);
   assert.equal(r.first.state, 'paused'); assert.equal(h.systemPlatform.taskActive, false); assert.equal(r.p.message, error ? 'next_episode_failed' : 'queue_finished');
 }));
+async function conceal(r, pip = false) {
+  r.p.ui.autoPiP = false;
+  if (pip) await r.system.startPiP();
+  r.p.visible = false;
+  await r.system.background(); await h.settle();
+  assert.equal(r.system.canContinue, false);
+}
+
+for (const direction of ['next', 'previous']) for (const pip of [false, true]) {
+  test(`session loss cancels paused ${direction} and releases its temporary task before lookup returns, PiP=${pip}`, async () => {
+    const gate = h.deferred(), sdk = h.systemPlatform;
+    await page({ paused: true, direction, background: !pip, lookup: () => gate.promise }, async r => {
+      await conceal(r, pip);
+      const id = r.p.route.item.Id;
+      await r.emit();
+      assert.equal(r.calls(), 1);
+      assert.equal(sdk.taskActive, true);
+      r.session.lost(); await h.settle();
+      assert.equal(sdk.sessions[1].active, true);
+      assert.equal(sdk.taskActive, false);
+      assert.equal(r.system.canContinue, false);
+      gate.resolve(h.route(h.episode('late', 1, 3))); await h.settle();
+      assert.equal(r.p.route.item.Id, id);
+      assert.equal(h.nativePlayers.length, 1);
+      assert.equal(r.first.state, 'paused');
+      assert.equal(sdk.taskActive, false);
+    });
+  });
+}
+for (const action of ['play', 'playNext', 'playPrevious']) {
+  test('pending ' + action + ' grant is returned even during a blocked session replacement', () =>
+    page({ paused: true }, async r => {
+      await conceal(r);
+      const sdk = h.systemPlatform, grant = h.deferred(), creating = h.deferred();
+      const start = sdk.calls.length;
+      sdk.taskWait = grant.promise; sdk.sessionWait = creating.promise;
+      try {
+        await r.emit(action);
+        assert.equal(sdk.calls[start][0], 'taskStart');
+        r.session.lost(); await h.settle();
+        grant.resolve(); await h.settle();
+        assert.equal(sdk.taskActive, false);
+        assert.equal(sdk.calls.slice(start).filter(c => c[0] === 'taskStop').length, 1);
+        assert.equal(r.calls(), 0);
+        assert.equal(r.first.state, 'paused');
+      } finally { grant.resolve(); creating.resolve(); await h.settle(); }
+      assert.equal(sdk.sessions[1].active, true);
+      assert.equal(sdk.taskActive, false);
+    }));
+}
+for (const replay of [false, true]) {
+  test('late audio grant cannot revive an old play or cancel the replacement play, replay=' + replay, () =>
+    page({ paused: true }, async r => {
+      await conceal(r);
+      const sdk = h.systemPlatform, grant = h.deferred();
+      sdk.taskWait = grant.promise;
+      try {
+        await r.emit('play');
+        r.session.lost(); await h.settle();
+        if (replay) { await sdk.sessions[1].emit('play'); await h.settle(); }
+      } finally { grant.resolve(); await h.settle(); }
+      assert.equal(r.first.calls.filter(c => c[0] === 'play').length, replay ? 2 : 1);
+      assert.equal(r.first.state, replay ? 'playing' : 'paused');
+      assert.equal(sdk.taskActive, replay);
+    }));
+}
+test('new session play keeps its task after a cancelled lookup completes', async () => {
+  const gate = h.deferred(), sdk = h.systemPlatform;
+  await page({ paused: true, lookup: () => gate.promise }, async r => {
+    await conceal(r); await r.emit(); assert.equal(r.calls(), 1);
+    r.session.lost(); await h.settle();
+    await sdk.sessions[1].emit('play'); await h.settle();
+    gate.resolve(h.route(h.episode('late', 1, 2))); await h.settle();
+    assert.equal(r.p.route.item.Id, 'e1');
+    assert.equal(r.first.state, 'playing'); assert.equal(r.system.canContinue, true);
+  });
+});
+test('loss during playing navigation retains uninterrupted background audio on the original episode', async () => {
+  const gate = h.deferred(), sdk = h.systemPlatform;
+  await page({ lookup: () => gate.promise }, async r => {
+    r.p.visible = false; await r.system.background(); await h.settle();
+    const start = sdk.calls.length;
+    await r.emit(); assert.equal(r.calls(), 1);
+    r.session.lost(); await h.settle();
+    gate.resolve(h.route(h.episode('late', 1, 2))); await h.settle();
+    assert.equal(r.p.route.item.Id, 'e1');
+    assert.equal(r.first.state, 'playing'); assert.equal(r.system.canContinue, true);
+    assert.equal(sdk.calls.slice(start).some(c => c[0] === 'taskStop'), false);
+  });
+});
+test('a native pause failure still stops hidden playback across a session replacement', () =>
+  page({}, async r => {
+    r.p.visible = false; await r.system.background(); await h.settle();
+    const gate = h.deferred();
+    r.first.pause = async () => { await gate.promise; throw Error('pause rejected'); };
+    await r.emit('pause');
+    r.session.lost(); await h.settle();
+    gate.resolve(); await h.settle();
+    assert.equal(r.system.isClosed, true);
+    assert.equal(h.systemPlatform.taskActive, false);
+    assert.equal(r.first.state, 'released');
+  }));
+test('a late native play failure releases its audio task even if the system controls were replaced', () =>
+  page({ paused: true }, async r => {
+    await conceal(r);
+    const gate = h.deferred();
+    let started = false;
+    r.first.play = async () => { started = true; await gate.promise; throw Error('play rejected'); };
+    await r.emit('play');
+    assert.equal(started, true);
+    r.session.lost(); await h.settle();
+    gate.resolve(); await h.settle();
+    assert.equal(r.first.state, 'paused');
+    assert.equal(h.systemPlatform.taskActive, false);
+  }));
+test('access revoked before native play completes is respected after session replacement', () =>
+  page({ paused: true }, async r => {
+    const gate = h.deferred();
+    r.first.playWait = gate.promise;
+    await r.emit('play');
+    assert.equal(r.first.calls.at(-1)[0], 'play');
+    r.session.lost(); await h.settle();
+    r.p.locked = true;
+    gate.resolve(); await h.settle();
+    assert.equal(r.first.state, 'paused');
+    assert.equal(h.systemPlatform.taskActive, false);
+  }));
+
+
+test('a failed stop during recovery reports the error without authorizing hidden playback', async () => {
+  const gate = h.deferred(), sdk = h.systemPlatform;
+  await page({ paused: true, lookup: () => gate.promise }, async r => {
+    await conceal(r); await r.emit();
+    sdk.failStopTask = true;
+    try {
+      r.session.lost(); await h.settle();
+      assert.equal(sdk.sessions[1].active, true);
+      assert.equal(sdk.taskActive, true);
+      assert.equal(r.p.message, 'background_stop_failed');
+      assert.equal(r.system.canContinue, false);
+    } finally { sdk.failStopTask = false; gate.resolve(); await h.settle(); }
+    await r.system.pause(); await h.settle();
+    assert.equal(sdk.taskActive, false);
+  });
+});
+
 test('hidden paused navigation with background preference loads paused and releases the temporary task', () => page({ paused: true }, async r => {
   r.p.ui.autoPiP = false; r.p.visible = false; await r.system.background(); await h.settle();
   await r.emit(); assert.equal(r.p.route.item.Id, 'e2'); assert.equal(h.nativePlayers[1].calls.some(c => c[0] === 'play'), false); assert.equal(h.systemPlatform.taskActive, false);

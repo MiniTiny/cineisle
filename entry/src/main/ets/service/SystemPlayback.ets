@@ -98,6 +98,7 @@ export class SystemPlayback {
   private restoring: boolean = false;
   private preferenceRevision: number = 0;
   private commandRevision: number = 0;
+  private sessionRevision: number = 0;
   private queueRequest: SystemQueueRequest | undefined = undefined;
   private playIntent: boolean = true;
   private initialization: Promise<void> | undefined = undefined;
@@ -124,7 +125,7 @@ export class SystemPlayback {
     this.emit();
   }
 
-  get canContinue(): boolean { return !this.disposed && this.ready && this.taskActive && (this.backgroundEnabled || this.pipActive || this.pipStarting); }
+  get canContinue(): boolean { return !this.disposed && this.ready && this.taskWanted && this.taskActive && (this.backgroundEnabled || this.pipActive || this.pipStarting); }
   get canAutoAdvance(): boolean { return !this.disposed && this.playIntent; }
   get isClosed(): boolean { return this.disposed; }
 
@@ -227,7 +228,15 @@ export class SystemPlayback {
     this.stopSessionWatch = undefined;
     this.pending = undefined;
     this.publication = undefined;
-    ++this.commandRevision;
+    // Invalidate lookups and grants, but keep the completion checks of play
+    // and pause commands already submitted to the native player.
+    ++this.sessionRevision;
+    this.queueRequest = undefined;
+    // A paused lookup or pending play may have borrowed the audio task.
+    // Withdraw it now, even if the grant or session creation is still pending.
+    if (!this.playIntent && this.taskWanted && this.controller.snapshot().state !== 'playing') {
+      this.setTask(false);
+    }
     // A successor waits for our disposal. Enqueuing behind that successor would
     // deadlock, so keep recovery inside the current owner's initialization.
     this.initialization = Promise.resolve().then(async () => {
@@ -407,19 +416,21 @@ export class SystemPlayback {
   async permitPlay(): Promise<boolean> {
     if (!this.controlAllowed()) { return false; }
     const revision = this.commandRevision;
+    const session = this.sessionRevision;
+    const current = (): boolean => revision === this.commandRevision && session === this.sessionRevision;
     await this.initialize();
-    if (revision !== this.commandRevision || !this.controlAllowed()) { return false; }
+    if (!current() || !this.controlAllowed()) { return false; }
     if (this.backgroundEnabled || this.pipActive || this.pipStarting) {
       if (!await this.setTask(true)) {
-        if (this.hidden && revision === this.commandRevision && !this.disposed) { await this.controller.hide(false); }
+        if (this.hidden && current() && !this.disposed) { await this.controller.hide(false); }
         return false;
       }
     } else if (this.hidden) { this.view.error(text('background_unavailable')); return false; }
-    if (revision !== this.commandRevision) { return false; }
+    if (!current()) { return false; }
     if (!this.controlAllowed()) { await this.cancelDeniedPlay(revision); return false; }
     if (this.hidden) {
       await this.controller.hide(this.canContinue);
-      if (revision !== this.commandRevision) { return false; }
+      if (!current()) { return false; }
       if (!this.controlAllowed()) { await this.cancelDeniedPlay(revision); return false; }
     } else { this.controller.show(); }
     return true;
@@ -429,13 +440,14 @@ export class SystemPlayback {
 
   private async requestPlay(restoring: boolean): Promise<void> {
     const request = this.commandRevision;
+    const session = this.sessionRevision;
     const visibility = this.visibilityRevision;
     if (restoring) {
       const hiding = this.hiding;
       if (hiding && !await hiding) { return; }
-      if (request !== this.commandRevision || !this.canRestore(visibility)) { return; }
+      if (session !== this.sessionRevision || request !== this.commandRevision || !this.canRestore(visibility)) { return; }
     }
-    if (!await this.permitPlay() || request !== this.commandRevision) { return; }
+    if (!await this.permitPlay() || session !== this.sessionRevision || request !== this.commandRevision) { return; }
     if (restoring && !this.canRestore(visibility)) { return; }
     if (!this.controlAllowed()) { await this.cancelDeniedPlay(request); return; }
     const revision = ++this.commandRevision;
