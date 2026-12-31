@@ -437,6 +437,117 @@ test('a rejected detail route leaves no anchor for a later foreground read', asy
   probe.layout(); assert.deepEqual(probe.jumps, []);
 });
 
+const { render, button } = require('./brand-forms.test.cjs');
+const strings = h.load('utils/Strings.ets');
+const { detailNavigation } = h.load('utils/Navigation.ts');
+const position = { id: first, type: 'Movie', detail: true, sort: 'SortName', descending: false,
+  width: 360, height: 800, scale: 1, offset: 12 };
+function setTab(r, collection, origin = 1) {
+  h.setRoute({ item: box, navigation: { visit: 9, origin, collection, offset: 304 } });
+  router.back = v => r.routes.push(v);
+  return track(r);
+}
+for (const target of ['tab_home', 'tab_more']) test('SDK collection bar handles ' + target + ' once', async r => {
+  strings.initializeStrings(h.context.resourceManager);
+  const backs = [], nav = { origin: 1, visit: 5 };
+  const ui = render('Collection', { appService: A, appLock: AppLock, strings, item: box, locked: false,
+    navigation: nav, owner: r.client, alive: true, visible: true, ownsList: () => true,
+    router: { back: value => backs.push(value) } });
+  const tap = button(ui, target).attrs.onClick[0];
+  tap(); tap(); assert.equal(backs.length, 1);
+  if (target === 'tab_home') assert.equal(backs[0], undefined);
+  else { assert.equal(backs[0].url, 'pages/Index'); assert.equal(backs[0].params.target, 4); }
+  assert.equal(button(render('Collection', { locked: false, item: box }), target), undefined);
+});
+test('grid bookmark uses the first card after a group heading and follows it across reordering', async r => {
+  setTab(r); r.read = () => page([episode('end'), movie('movie')]); await enter(r);
+  r.p.firstCell = 2; r.p.tabAction()(4);
+  const state = r.routes[0].params.collection;
+  assert.equal(state.id, 'end'); assert.equal(state.type, 'Episode'); assert.equal(state.detail, false);
+  assert.equal(state.offset, -85);
+  r.p.aboutToDisappear(); r.p = new Collection(); r.p.locked = false;
+  const probe = setTab(r, state);
+  r.read = () => page([movie('movie'), movie('more'), episode('end')]);
+  await enter(r, 2); assert.equal(r.routes.length, 1);
+  probe.layout(); probe.layout();
+  assert.deepEqual(probe.jumps, [[4, false, 'start', { extraOffset: { value: -85, unit: 'vp' } }]]);
+});
+for (const type of ['Movie', 'Series', 'Episode']) test('fresh ' + type + ' opens once and returns to its card', async r => {
+  const probe = setTab(r, { ...position, type }, 4);
+  r.read = () => page([type === 'Episode' ? episode(alias) : { ...movie(alias), Type: type }]);
+  await enter(r);
+  assert.equal(r.routes.length, 1);
+  const { item, navigation } = r.routes[0].params;
+  assert.equal(item.Id, alias); assert.equal(navigation.offset, 304);
+  assert.equal(navigation.origin, 4); assert.equal(navigation.collection.id, alias);
+  r.p.onPageHide(); r.p.onPageShow(); await tick(); probe.layout();
+  assert.deepEqual(probe.jumps, [[1, false, 'start', { extraOffset: { value: 12, unit: 'vp' } }]]);
+  assert.equal(r.routes.length, 1); assert.equal(r.calls.length, 2);
+  r.p.open(r.p.items[0]); assert.equal(r.routes[1].params.navigation.offset, undefined);
+});
+for (const target of ['tab_home', 'tab_more']) test('member detail handles ' + target + ' once', async r => {
+  setTab(r); await enter(r); r.p.open(r.p.items[0]);
+  const params = r.routes[0].params, backs = [];
+  const ui = render('Detail', { ...params, loaded: true, busy: false, appService: A, appLock: AppLock, strings,
+    router: { back: v => backs.push(v) }, detailScroller: { currentOffset: () => ({ yOffset: 419 }) } });
+  const tap = button(ui, target).attrs.onClick[0]; tap(); tap(); assert.equal(backs.length, 1);
+  if (target === 'tab_home') assert.equal(backs[0], undefined);
+  else {
+    assert.equal(backs[0].params.collection.id, alias);
+    assert.equal(backs[0].params.offset, 419); assert.equal(backs[0].params.collection.offset, -85);
+  }
+});
+for (const reason of ['removed', 'type', 'sort', 'hidden', 'locked', 'session', 'scroll', 'failure']) {
+  test('resuming a collection never opens a stale detail after ' + reason, async r => {
+    const gate = h.deferred(), probe = setTab(r, position);
+    r.read = () => gate.promise; r.p.aboutToAppear(); r.p.onPageShow(); await tick();
+    assert.equal(r.routes.length, 0);
+    if (reason === 'sort') A.experience.update(s => { s.libraryDescending = true; });
+    if (reason === 'hidden') r.p.onPageHide();
+    if (reason === 'locked') { r.p.locked = true; r.p.lockChanged(); }
+    if (reason === 'session') r.client.session.token += '-new';
+    if (reason === 'scroll') r.p.memberScrollStart(r.p.readVisit)();
+    if (reason === 'failure') gate.reject(new Error('network_error'));
+    else gate.resolve(reason === 'removed' ? page([movie('other')]) : reason === 'type' ? page([episode(alias)]) : initial());
+    await tick(); probe.layout();
+    assert.equal(r.routes.length, 0); assert.equal(probe.jumps.length, 0);
+  });
+}
+for (const reason of ['hidden', 'locked', 'session', 'offline', 'reload']) {
+  test('old collection tab callback ignores ' + reason, async r => {
+    setTab(r); await enter(r); const tap = r.p.tabAction();
+    if (reason === 'hidden') r.p.onPageHide();
+    if (reason === 'locked') { r.p.locked = true; r.p.lockChanged(); }
+    if (reason === 'session') r.client.session.token += '-new';
+    if (reason === 'offline') A.experience.update(s => { s.offline = true; });
+    if (reason === 'reload') await r.p.load();
+    tap(0); assert.equal(r.routes.length, 0);
+  });
+}
+test('collection navigation rejects malformed bookmarks and drops unrelated fields', () => {
+  const nav = { origin: 1, visit: 5 };
+  for (const bad of [{ id: '' }, { type: 'BoxSet' }, { scale: 0 }, { detail: 1 }, { offset: Infinity }]) {
+    assert.equal(detailNavigation({ ...nav, collection: { ...position, ...bad } }), undefined);
+  }
+  assert.equal(detailNavigation({ ...nav, origin: 3, collection: position }), undefined);
+  const result = detailNavigation({ ...nav, collection: { ...position, path: 'private' } });
+  assert.equal(result.collection.path, undefined);
+});
+test('root stores collection only for its own visit and issues a fresh visit on return', async r => {
+  const root = h.page({ sessionClient: r.client, signedIn: true, discoveryVisible: true, locked: false, tab: 1 });
+  root.load = async () => {};
+  await root.open(box); const route = r.routes[0];
+  assert.equal(route.url, 'pages/Collection');
+  const visit = route.params.navigation.visit;
+  h.setRoute({ visit, target: 4, collection: position, offset: 89 });
+  assert.equal(root.returnFromDetail(), true); assert.equal(root.tab, 4);
+  root.switchTab(1); await tick();
+  const reopened = r.routes[1].params.navigation;
+  assert.notEqual(reopened.visit, visit); assert.equal(reopened.collection.id, first);
+  assert.equal(reopened.offset, 89); assert.equal(root.returnFromDetail(), false);
+  root.resetAccountState();
+});
+
 (async () => {
   for (const [name, run] of tests) {
     const { pushUrl, back } = router, r = setup();

@@ -272,14 +272,26 @@ for (const change of ['removed', 'account', 'pin', 'invalid offset']) test('susp
   assert.equal(f.pushed.at(-1).params.navigation.offset, undefined);
   assert.equal(f.listeners.size, 0);
 });
-test('standalone search, offline directory and collections keep their own route', async () => {
-  for (const options of [{ searchOnly: true }, { mode: 'offline-library' }, {}]) {
-    const f = rootDetail(1);
-    Object.assign(f.view, options);
-    await f.view.open(Object.keys(options).length ? movie : { ...movie, Type: 'BoxSet' });
-    assert.equal(f.pushed[0].params.navigation, undefined);
-    assert.equal(f.pushed[0].url, Object.keys(options).length ? 'pages/Detail' : 'pages/Collection');
+test('standalone search and offline directory keep their own movie and collection routes', async () => {
+  for (const options of [{ searchOnly: true }, { mode: 'offline-library' }]) {
+    for (const item of [movie, { ...movie, Type: 'BoxSet' }]) {
+      const f = rootDetail(1);
+      Object.assign(f.view, options);
+      await f.view.open(item);
+      assert.equal(f.pushed[0].params.navigation, undefined);
+      assert.equal(f.pushed[0].url, item.Type === 'BoxSet' ? 'pages/Collection' : 'pages/Detail');
+    }
   }
+});
+test('a collection opened directly on Home keeps its route and carries the tab visit', async () => {
+  const f = rootDetail(1);
+  await f.view.open({ ...movie, Type: 'BoxSet' });
+  assert.equal(f.pushed[0].url, 'pages/Collection');
+  assert.deepEqual(clone(f.pushed[0].params.navigation), { origin: 1, visit: 1 });
+  assert.equal(f.back(4), true);
+  f.view.switchTab(1);
+  assert.equal(f.pushed[1].url, 'pages/Collection');
+  assert.deepEqual(clone(f.pushed[1].params.navigation), { origin: 1, visit: 2, offset: 180 });
 });
 
 (async()=>{for(const [n,f]of tests){await f();console.log('PASS '+n)}console.log(`${tests.length} brand media detail regressions passed. SDK trees and fixture callbacks do not prove native geometry or real-server writes.`)})().catch(e=>{console.error(e);process.exitCode=1});

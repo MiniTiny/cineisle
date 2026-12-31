@@ -42,7 +42,7 @@ function compile(eager = false) {
   for (const type of ['string', 'media']) main.resources.app[type] = resources[type];
   main.partialUpdateConfig.partialUpdateMode = true; utils.storedFileInfo.setCurrentArkTsFile();
   validation.resetValidateUiSyntax(); ui.resetLog();
-  for (const name of ['MediaCard', 'BrandHeading', 'BrandHeader', 'BrandState', 'PinGate']) validation.componentCollection.customComponents.add(name);
+  for (const name of ['MediaCard', 'BrandHeading', 'BrandHeader', 'BrandState', 'PinGate', 'MainNavigation']) validation.componentCollection.customComponents.add(name);
   const collect = n => {
     if (ts.isMethodDeclaration(n) || ts.isFunctionDeclaration(n)) validation.methodDecoratorCollect(n);
     ts.forEachChild(n, collect);
@@ -63,7 +63,7 @@ function fixture(code = current, window = { first: 0, count: 12 }, initial = [])
   let active, scope;
   const cards = new Map(), headings = new Map(), states = new Map(), created = [], lazy = new Map(), routes = [], spans = new Map();
   const component = new Proxy({}, { get: () => () => {} });
-  const gridArguments = []; const gridComponent = { onScrollStart(fn) { this.start = fn; }, create(scroller) { gridArguments.push(scroller); }, pop() {}, columnsTemplate() {}, columnsGap() {}, rowsGap() {}, width() {}, layoutWeight() {} };
+  const gridArguments = []; const gridComponent = { onScrollIndex(fn) { this.index = fn; }, onScrollStart(fn) { this.start = fn; }, create(scroller) { gridArguments.push(scroller); }, pop() {}, columnsTemplate() {}, columnsGap() {}, rowsGap() {}, width() {}, layoutWeight() {} };
   class View {
     constructor() { this.next = 1; this.callbacks = new Map(); this.dirty = new Set(); this.watches = new Map();
       this.lists = new Map(); this.rowChildren = new Map(); this.branches = new Map(); }
@@ -163,7 +163,7 @@ function fixture(code = current, window = { first: 0, count: 12 }, initial = [])
     router: { pushUrl: async value => { routes.push(value); }, back() {} }, $r: id => id,
     MediaGridDataSource: dataModule.exports.MediaGridDataSource
   };
-  for (const kind of ['MediaCard', 'BrandHeading', 'BrandHeader', 'BrandState', 'PinGate']) context[kind] = class {
+  for (const kind of ['MediaCard', 'BrandHeading', 'BrandHeader', 'BrandState', 'PinGate', 'MainNavigation']) context[kind] = class {
     constructor(_owner, params) { this.kind = kind; this.params = params; }
   };
   vm.createContext(context); vm.runInContext(code + '\nthis.Probe = CollectionGridProbe;', context);

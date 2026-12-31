@@ -2,7 +2,8 @@ import { LengthMetrics } from '@ohos.arkui.node';
 import { ReadErrorActions } from '../components/ReadErrorActions';
 import { ReadArea, ReadErrorReport } from '../utils/ReadErrorReport';
 import { ReadFailure } from '../utils/Failures';
-import { AppRoutes } from '../utils/Navigation';
+import { AppRoutes, CollectionBookmark, DetailNavigation, detailNavigation, MainTab, PersonalReturn } from '../utils/Navigation';
+import { MainNavigation } from '../components/MainNavigation';
 import { UiPalette } from '../utils/UiPalette';
 import router from '@ohos.router';
 import { AppService } from '../service/AppService';
@@ -22,7 +23,7 @@ import { BrandState } from '../components/BrandState';
 import { BrandButton } from '../components/BrandButton';
 import { PinGate } from '../components/PinGate';
 
-interface CollectionRoute { item: MediaItem }
+interface CollectionRoute { item: MediaItem; navigation?: DetailNavigation }
 interface MemberReturn {
   cells: string[];
   index: number;
@@ -51,6 +52,10 @@ struct Collection {
   @State message: string = '';
   @State private readReport: ReadErrorReport | undefined = undefined;
   @State private readVisit: number = 0;
+  @State private navigation: DetailNavigation | undefined = undefined;
+  @State private offlineTab: boolean = false;
+  private leavingTab: boolean = false;
+  private firstCell: number = 0;
   private owner: JellyfinClient | undefined;
   private memberReturn?: MemberReturn;
   private stopRestore?: () => void;
@@ -85,12 +90,17 @@ struct Collection {
   aboutToAppear(): void {
     const route = router.getParams() as CollectionRoute;
     if (route?.item?.Type !== 'BoxSet' || !route.item.Id) { router.back(); return; }
+    const navigation = detailNavigation(route.navigation);
+    if (navigation && !navigation.steps && !navigation.actor) {
+      this.navigation = navigation;
+      this.offlineTab = AppService.experience?.snapshot().offline ?? false;
+    }
     this.item = route.item;
     this.owner = AppService.client;
     this.alive = true;
     this.visible = true;
     this.observeRemovals();
-    this.load();
+    this.load(undefined, this.navigation?.collection);
   }
 
   private observeRemovals(): void {
@@ -112,6 +122,7 @@ struct Collection {
       return;
     }
     const returning = !this.visible;
+    this.leavingTab = false;
     this.visible = true;
     this.observeRemovals();
     // Initial appearance already started the read. Returning from login must not reopen it.
@@ -181,7 +192,7 @@ struct Collection {
       this.canRecover(revision, client) && !this.busy && !this.authorizationFailed && this.item.Id === id;
   }
 
-  private async load(saved?: MemberReturn): Promise<void> {
+  private async load(saved?: MemberReturn, position?: CollectionBookmark): Promise<void> {
     this.memberReturn = undefined;
     const client = this.owner;
     if (!this.alive || !this.visible || client !== AppService.client) { return; }
@@ -200,6 +211,7 @@ struct Collection {
     this.memberRead = read;
     let nextReport: ReadErrorReport | undefined = undefined;
     let requested = false;
+    this.firstCell = 0;
     this.scroller.scrollTo({ xOffset: 0, yOffset: 0 });
     this.busy = true; this.loaded = false; this.items = [];
     // A retry must not reveal a partial collection while authorization is unresolved.
@@ -239,6 +251,7 @@ struct Collection {
         if (current()) {
           this.readReport = nextReport;
           if (saved && this.loaded) { this.restoreMember(saved, current); }
+          else if (position && this.loaded) { this.resumeMember(position, current); }
         }
       }
     }
@@ -329,15 +342,86 @@ struct Collection {
     observer.on('didLayout', restore);
   }
 
-  private open(item: MediaItem): void {
-    if (!this.owner || !this.canRecover(this.revision, this.owner) || this.busy || this.authorizationFailed ||
-      this.readReport || !this.items.includes(item)) { return; }
-    this.stopRestore?.();
+  private bookmark(item: MediaItem, saved: MemberReturn, detail: boolean): CollectionBookmark {
+    const state = AppService.experience?.snapshot();
+    return { id: item.Id, type: item.Type, detail: detail, sort: state?.librarySort ?? 'SortName',
+      descending: state?.libraryDescending ?? false, width: saved.width, height: saved.height,
+      scale: saved.scale, offset: saved.offset };
+  }
+
+  private gridPosition(): CollectionBookmark | undefined {
+    if (!this.loaded || this.busy || !this.items.length) { return undefined; }
+    const cells = this.memberCells();
+    // A full-width group heading is followed immediately by its first card.
+    const key = cells[this.firstCell] || cells[this.firstCell + 1];
+    const item = this.items.find((value: MediaItem) => this.memberKey(value) === key);
+    if (!item) { return undefined; }
     const saved = this.rememberMember(item);
+    return saved ? this.bookmark(item, saved, false) : undefined;
+  }
+
+  private resumeMember(position: CollectionBookmark, current: () => boolean): void {
+    const state = AppService.experience?.snapshot();
+    if (this.scrolledVisit === this.readVisit || state?.offline || (state?.librarySort ?? 'SortName') !== position.sort ||
+      (state?.libraryDescending ?? false) !== position.descending) { return; }
+    const item = this.items.find((value: MediaItem) =>
+      value.Type === position.type && MediaIdentity.same(value.Id, position.id));
+    if (!item) { return; }
+    const saved = this.rememberMember(item);
+    if (!saved || !current() || !saved.current()) { return; }
+    saved.width = position.width;
+    saved.height = position.height;
+    saved.scale = position.scale;
+    saved.offset = position.offset;
+    if (position.detail) {
+      this.open(item, saved);
+    } else {
+      this.restoreMember(saved, current);
+    }
+  }
+
+  private tabAction(): (target: number) => void {
+    const route = this.navigation;
+    const visit = this.readVisit;
+    const client = this.owner;
+    return (target: number): void => {
+      if (!route || route !== this.navigation || visit !== this.readVisit || this.leavingTab ||
+        !client || !this.ownsList?.() || !this.canRecover(this.revision, client) ||
+        (target === MainTab.Discover && AppService.experience?.snapshot().offline)) { return; }
+      this.leavingTab = true;
+      try {
+        if (target === route.origin) { router.back(); return; }
+        const result: PersonalReturn = { visit: route.visit, target: target, collection: this.gridPosition() };
+        router.back({ url: AppRoutes.index, params: result });
+      } catch (e) {
+        this.leavingTab = false;
+        this.message = errorText(e as Error);
+      }
+    };
+  }
+
+  private open(item: MediaItem, restored?: MemberReturn): void {
+    if (!this.owner || !this.canRecover(this.revision, this.owner) || this.busy || this.authorizationFailed ||
+      this.readReport || this.leavingTab || !this.items.includes(item)) { return; }
+    this.stopRestore?.();
+    const saved = restored ?? this.rememberMember(item);
+    const route = this.navigation;
+    if (route && !saved?.current()) { return; }
     this.memberReturn = saved;
-    router.pushUrl({ url: AppRoutes.detail, params: { item: item } })?.catch(() => {
-      if (this.memberReturn === saved) { this.memberReturn = undefined; }
-    });
+    const failed = (): void => {
+      if (this.memberReturn !== saved) { return; }
+      this.memberReturn = undefined;
+      if (restored && this.visible && this.alive && !this.locked && restored.current()) {
+        this.restoreMember(restored, restored.current);
+      }
+    };
+    if (route && saved) {
+      const navigation: DetailNavigation = { origin: route.origin, visit: route.visit,
+        collection: this.bookmark(item, saved, true), offset: restored ? route.offset : undefined };
+      router.pushUrl({ url: AppRoutes.detail, params: { item: item, navigation: navigation } })?.catch(failed);
+    } else {
+      router.pushUrl({ url: AppRoutes.detail, params: { item: item } })?.catch(failed);
+    }
   }
   private label(type: string): Resource { return type === 'Movie' ? $r('app.string.media_movie') : type === 'Series' ? $r('app.string.media_series') : $r('app.string.media_episode'); }
   @Builder
@@ -390,6 +474,12 @@ struct Collection {
           }
         }.columnsTemplate(UiLayout.columns(this.viewportWidth, this.fontScale)).columnsGap(12).rowsGap(20).width('100%').layoutWeight(1)
           .onScrollStart(this.memberScrollStart(this.readVisit))
+          .onScrollIndex((first: number) => { if (this.visible && this.loaded) { this.firstCell = first; } })
+      }
+      if (!this.locked && this.navigation) {
+        ForEach([this.readVisit], (_visit: number) => {
+          MainNavigation({ tab: this.navigation!.origin, offline: this.offlineTab, onSelect: this.tabAction() })
+        }, (visit: number) => 'tabs-' + visit)
       }
     }.padding(16).width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
       .onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height)); })
