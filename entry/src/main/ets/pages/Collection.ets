@@ -1,3 +1,4 @@
+import { LengthMetrics } from '@ohos.arkui.node';
 import { ReadErrorActions } from '../components/ReadErrorActions';
 import { ReadArea, ReadErrorReport } from '../utils/ReadErrorReport';
 import { ReadFailure } from '../utils/Failures';
@@ -22,6 +23,16 @@ import { BrandButton } from '../components/BrandButton';
 import { PinGate } from '../components/PinGate';
 
 interface CollectionRoute { item: MediaItem }
+interface MemberReturn {
+  cells: string[];
+  index: number;
+  current: () => boolean;
+  width: number;
+  height: number;
+  scale: number;
+  offset?: number;
+}
+
 @Entry
 @Component
 struct Collection {
@@ -41,6 +52,9 @@ struct Collection {
   @State private readReport: ReadErrorReport | undefined = undefined;
   @State private readVisit: number = 0;
   private owner: JellyfinClient | undefined;
+  private memberReturn?: MemberReturn;
+  private stopRestore?: () => void;
+  private scrolledVisit: number = -1;
   private memberRead?: ClientRead;
   private ownsList?: () => boolean;
   private alive: boolean = false;
@@ -101,10 +115,11 @@ struct Collection {
     this.visible = true;
     this.observeRemovals();
     // Initial appearance already started the read. Returning from login must not reopen it.
-    if (returning && !this.authorizationFailed) { this.load(); }
+    if (returning && !this.authorizationFailed) { this.load(this.memberReturn); }
   }
 
   private cancelRead(): void {
+    this.stopRestore?.();
     ++this.readVisit;
     ++this.revision;
     const read = this.memberRead;
@@ -120,6 +135,7 @@ struct Collection {
 
   private lockChanged(): void {
     if (this.locked) {
+      this.memberReturn = undefined;
       this.cancelRead();
     } else if (this.visible && this.alive && !this.authorizationFailed && !this.busy && this.ownsList?.()) {
       this.load();
@@ -129,6 +145,7 @@ struct Collection {
   private release(): void {
     this.visible = false;
     this.alive = false;
+    this.memberReturn = undefined;
     this.ownsList = undefined;
     this.cancelRead();
     this.stopRemovals?.();
@@ -164,7 +181,8 @@ struct Collection {
       this.canRecover(revision, client) && !this.busy && !this.authorizationFailed && this.item.Id === id;
   }
 
-  private async load(): Promise<void> {
+  private async load(saved?: MemberReturn): Promise<void> {
+    this.memberReturn = undefined;
     const client = this.owner;
     if (!this.alive || !this.visible || client !== AppService.client) { return; }
     const id = this.item.Id;
@@ -218,14 +236,108 @@ struct Collection {
       if (this.memberRead === read) {
         this.memberRead = undefined;
         this.busy = false;
-        if (current()) { this.readReport = nextReport; }
+        if (current()) {
+          this.readReport = nextReport;
+          if (saved && this.loaded) { this.restoreMember(saved, current); }
+        }
       }
     }
   }
+  private memberKey(item: MediaItem): string {
+    return item.Type + ':' + MediaIdentity.key(item.Id);
+  }
+
+  private memberCells(): string[] {
+    // Mirror the grid, including one non-selectable heading for each populated group.
+    const cells: string[] = [];
+    for (const type of this.categories) {
+      let heading = true;
+      for (const item of this.items) {
+        if (item.Type !== type) { continue; }
+        if (heading) { cells.push(''); heading = false; }
+        cells.push(this.memberKey(item));
+      }
+    }
+    return cells;
+  }
+
+  private rememberMember(item: MediaItem): MemberReturn | undefined {
+    const owns = this.ownsList;
+    if (!owns?.()) { return undefined; }
+    const cells = this.memberCells();
+    const index = cells.indexOf(this.memberKey(item));
+    const state = AppService.experience?.snapshot();
+    const sort = state?.librarySort;
+    const descending = state?.libraryDescending;
+    const current = (): boolean => {
+      if (!owns()) { return false; }
+      const latest = AppService.experience?.snapshot();
+      return !latest?.offline && latest?.librarySort === sort && latest?.libraryDescending === descending;
+    };
+    const saved: MemberReturn = { cells, index, current, width: this.viewportWidth,
+      height: this.viewportHeight, scale: this.fontScale };
+    try {
+      const rect = this.scroller.getItemRect(index);
+      if (rect.height > 0 && Number.isFinite(rect.y)) { saved.offset = -rect.y; }
+    } catch (_) {
+      // A detached grid has no usable coordinates.
+    }
+    return saved;
+  }
+
+  private memberScrollStart(visit: number): () => void {
+    return (): void => {
+      if (visit !== this.readVisit || !this.visible) { return; }
+      this.scrolledVisit = visit;
+      this.stopRestore?.();
+    };
+  }
+
+  private restoreMember(saved: MemberReturn, current: () => boolean): void {
+    if (this.scrolledVisit === this.readVisit || !this.items.length || !saved.current()) { return; }
+    const observer = this.getUIContext().getUIObserver();
+    const restore = (): void => {
+      if (this.stopRestore !== stop) { return; }
+      stop();
+      if (!current() || !saved.current()) { return; }
+      const cells = this.memberCells();
+      let index = cells.indexOf(saved.cells[saved.index]);
+      if (index < 0) {
+        // Deletion may also remove a heading. Prefer the next surviving card, then the preceding one.
+        const surviving = new Set<string>(cells);
+        surviving.delete('');
+        for (let i = saved.index + 1; i < saved.cells.length && index < 0; i++) {
+          if (surviving.has(saved.cells[i])) { index = cells.indexOf(saved.cells[i]); }
+        }
+        for (let i = saved.index - 1; i >= 0 && index < 0; i--) {
+          if (surviving.has(saved.cells[i])) { index = cells.indexOf(saved.cells[i]); }
+        }
+      }
+      if (index < 0) { return; }
+      if (saved.offset !== undefined && saved.width === this.viewportWidth &&
+        saved.height === this.viewportHeight && saved.scale === this.fontScale) {
+        this.scroller.scrollToIndex(index, false, ScrollAlign.START, { extraOffset: LengthMetrics.vp(saved.offset) });
+      } else {
+        this.scroller.scrollToIndex(index, false, ScrollAlign.START);
+      }
+    };
+    const stop = (): void => {
+      this.stopRestore = undefined;
+      observer.off('didLayout', restore);
+    };
+    this.stopRestore = stop;
+    observer.on('didLayout', restore);
+  }
+
   private open(item: MediaItem): void {
     if (!this.owner || !this.canRecover(this.revision, this.owner) || this.busy || this.authorizationFailed ||
       this.readReport || !this.items.includes(item)) { return; }
-    router.pushUrl({ url: AppRoutes.detail, params: { item: item } });
+    this.stopRestore?.();
+    const saved = this.rememberMember(item);
+    this.memberReturn = saved;
+    router.pushUrl({ url: AppRoutes.detail, params: { item: item } })?.catch(() => {
+      if (this.memberReturn === saved) { this.memberReturn = undefined; }
+    });
   }
   private label(type: string): Resource { return type === 'Movie' ? $r('app.string.media_movie') : type === 'Series' ? $r('app.string.media_series') : $r('app.string.media_episode'); }
   @Builder
@@ -277,6 +389,7 @@ struct Collection {
               .columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
           }
         }.columnsTemplate(UiLayout.columns(this.viewportWidth, this.fontScale)).columnsGap(12).rowsGap(20).width('100%').layoutWeight(1)
+          .onScrollStart(this.memberScrollStart(this.readVisit))
       }
     }.padding(16).width('100%').height('100%').backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.background))
       .onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height)); })
