@@ -575,6 +575,39 @@ test('STOP interruption also cancels background audio without automatic resume',
   n.emit('audioInterrupt', { eventType: 2, forceType: 1, hintType: 1 }); await settle();
   assert.equal(n.state, 'paused'); assert.equal(sdk.taskActive, false); assert.equal(s.canAutoAdvance, false);
 });
+for (const mode of ['background', 'auto', 'locked', 'denied']) {
+  test('focus returns before native pause with ' + mode, async () => {
+    const { AppLock } = load('service/AppLock.ets');
+    const { s, n } = await rig();
+    if (mode === 'auto') {
+      s.autoPiP = () => true;
+      s.refreshAutoPiP();
+      await settle();
+      assert.equal(sdk.windows[0].auto, true);
+    } else {
+      await s.setBackground(true);
+      await s.background();
+    }
+    const allowed = mode === 'background' || mode === 'auto';
+    try {
+      n.emit('audioInterrupt', { eventType: 1, forceType: 0, hintType: 2 });
+      n.emit('audioInterrupt', { eventType: 2, forceType: 1, hintType: 1 });
+      await settle();
+      assert.equal(s.canAutoAdvance, false);
+      if (mode === 'auto') assert.equal(sdk.windows[0].auto, false);
+      if (mode === 'locked') AppLock.locked = true;
+      if (mode === 'denied') sdk.failTask = true;
+      n.change('paused');
+      await settle();
+      assert.equal(n.state, allowed ? 'playing' : 'paused');
+      assert.equal(s.canAutoAdvance, allowed);
+      assert.equal(sdk.taskActive, allowed);
+      if (mode === 'auto') assert.equal(sdk.windows[0].auto, true);
+      if (mode === 'background') assert.equal(s.canContinue, true);
+    } finally { AppLock.locked = false; sdk.failTask = false; }
+  });
+}
+
 test('matching transient resume reacquires permitted background work before playing', async () => {
   const { s, n } = await rig(); await s.setBackground(true); s.background(); await settle();
   n.change('paused'); n.emit('audioInterrupt', { eventType: 1, forceType: 0, hintType: 2 }); await settle();
