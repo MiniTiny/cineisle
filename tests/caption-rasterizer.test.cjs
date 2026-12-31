@@ -6,7 +6,24 @@ const request=(body='<sup>A</sup>',scale=1,system=false)=>{const f=rasterFixture
 test('request preserves closed metric span order,size and complete independent run styles',()=>{const f=rasterFixture(),{SubtitleMetrics}=metricFixture(),v=f.captionRequest(runs('<big><sup>A</sup></big><sup><big>B</big></sup>'),new CaptionRenderStyle(),20,200,2,false,{fp2px:v=>v,vp2px:v=>v},new SubtitleMetrics());assert.deepEqual(plain(v.runs.map(x=>[x.size,x.baseline])),[[25,9],[25,11]]);assert.equal(v.width,200);assert.equal(v.maxLines,2);assert.equal(v.intrinsic,false)});
 test('owning-window fp applies once and independent system vp is retained',()=>{const a=request('<sup>A</sup>',2),b=request('<sup>A</sup>',2,true);assert.equal(a.runs[0].size,40);assert.equal(a.runs[0].baseline,18);assert.equal(b.runs[0].size,20);assert.equal(b.runs[0].baseline,9)});
 test('ARGB normalization preserves native alpha and short forms without CSS channel reordering',()=>{const {captionArgb}=rasterFixture();for(const [a,b]of [['#123',0xff112233],['#8123',0x88112233],['#80112233',0x80112233],[-1,0xffffffff],['#00000000',0]])assert.equal(captionArgb(a),b)});
-test('colors,font family,emphasis,double decoration and caption shadows reach native renderer',()=>{const f=rasterFixture(),{SubtitleMetrics}=metricFixture(),style=new CaptionRenderStyle();style.edge='dropShadow';style.family='serif';const v=f.captionRequest(runs('<font color="red" face="monospace"><u><s><b><i><sub>A</sub></i></b></s></u></font>'),style,20,300,2,true,{fp2px:v=>v,vp2px:v=>v*2},new SubtitleMetrics());const r=v.runs[0];assert.ok(r.bold&&r.italic&&r.underline&&r.strike);assert.equal(r.family,'monospace');assert.equal(r.color,0xffff0000);assert.deepEqual(plain(v.shadows),[{color:0xff000000,x:2,y:2,radius:4}]);assert.equal(v.intrinsic,true)});
+// Media3 1.2.1 SubtitlePainter rounds 2dp once, then halves the result for relief.
+for (const [edge, shadows] of [
+  ['none', []],
+  ['dropShadow', [{color:0xff000000,x:5,y:5,radius:5}]],
+  ['raised', [{color:0xffffffff,x:-2.5,y:-2.5,radius:5},{color:0xff000000,x:2.5,y:2.5,radius:5}]],
+  ['depressed', [{color:0xff000000,x:-2.5,y:-2.5,radius:5},{color:0xffffffff,x:2.5,y:2.5,radius:5}]]
+]) {
+  test('native ' + edge + ' uses physical pixels independent of font scale', () => {
+    const {captionRequest} = rasterFixture(), {SubtitleMetrics} = metricFixture();
+    const style = Object.assign(new CaptionRenderStyle(), {system:true, edge});
+    const context = {vp2px:v=>v*2.25, fp2px:()=>assert.fail('no font conversion')};
+    for (const scale of [1, 2]) {
+      const actual = captionRequest(runs('<u>Hi</u>'), style, 20, 240, 3, false, context, new SubtitleMetrics(), scale);
+      assert.deepEqual(plain(actual.shadows), shadows);
+    }
+  });
+}
+test('colors,font family,emphasis,double decoration and caption shadows reach native renderer',()=>{const f=rasterFixture(),{SubtitleMetrics}=metricFixture(),style=new CaptionRenderStyle();style.edge='dropShadow';style.family='serif';const v=f.captionRequest(runs('<font color="red" face="monospace"><u><s><b><i><sub>A</sub></i></b></s></u></font>'),style,20,300,2,true,{fp2px:v=>v,vp2px:v=>v*2},new SubtitleMetrics());const r=v.runs[0];assert.ok(r.bold&&r.italic&&r.underline&&r.strike);assert.equal(r.family,'monospace');assert.equal(r.color,0xffff0000);assert.deepEqual(plain(v.shadows),[{color:0xff000000,x:4,y:4,radius:4}]);assert.equal(v.intrinsic,true)});
 test('invalid viewport,size and line budgets fail explicitly before native submission',()=>{const {captionRequest}=rasterFixture(),{SubtitleMetrics}=metricFixture(),ctx={fp2px:v=>v,vp2px:v=>v};for(const [size,width,limit]of [[0,100,2],[20,NaN,2],[20,100,0],[20,100,1001],[20,100,1.2]])assert.throws(()=>captionRequest(runs('<sup>A</sup>'),new CaptionRenderStyle(),size,width,limit,false,ctx,new SubtitleMetrics()),/subtitle_failed/)});
 test('identical requests reuse published picture without redundant native work',async()=>{let renders=0;const values=[],{CaptionRasterizer}=rasterFixture({render:async()=>{renders++;return frame()}}),r=new CaptionRasterizer(v=>values.push(v),()=>assert.fail());const a=request();r.request(a);await settle();r.request(request());await settle();assert.equal(renders,1);assert.equal(values.filter(Boolean).length,1);r.close()});
 test('queued requests coalesce and a stale native result is never decoded or published',async()=>{const a=deferred(),b=deferred(),calls=[],events=[],values=[],{CaptionRasterizer}=rasterFixture({render:q=>{calls.push(q);return calls.length===1?a.promise:b.promise}},events),r=new CaptionRasterizer(v=>values.push(v),()=>assert.fail());r.request(request('<sup>A</sup>'));r.request(request('<sup>B</sup>'));r.request(request('<sub>C</sub>'));assert.equal(calls.length,1);a.resolve(frame(10));await settle();assert.equal(calls.length,2);assert.equal(calls[1].runs[0].text,'C');assert.equal(events.length,0);b.resolve(frame(30));await settle();assert.equal(values.filter(Boolean).length,1);assert.equal(values.filter(Boolean)[0].layoutWidth,30);r.close()});

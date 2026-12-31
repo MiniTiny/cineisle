@@ -20,7 +20,7 @@ class Session {
   async deactivate() { this.active = false; }
   async destroy() { if (state.failDestroySession) throw new Error('destroy failed'); this.destroyed++; this.handlers = {}; }
 }
-state.uiContext = () => ({ scoped: 0, runScopedTask(fn) {
+state.uiContext = () => ({ scoped: 0, vp2px: value => value, runScopedTask(fn) {
   this.scoped++; const previous = state.scope; state.scope = this;
   try { fn(); } finally { state.scope = previous; }
 } });

@@ -110,7 +110,7 @@ struct CaptionSettings {
               Column() {
                 Column() {
                   Text($r('app.string.caption_preview_text')).id('systemCaptionPreview').fontSize(this.preview.system ? `${20 * this.preview.scale}vp` : 20).fontFamily(this.preview.family)
-                    .fontColor(this.preview.foreground).textShadow(captionShadows(this.preview.edge)).textAlign(TextAlign.Center)
+                    .fontColor(this.preview.foreground).textShadow(captionShadows(this.preview.edge, this.getUIContext())).textAlign(TextAlign.Center)
                     .backgroundColor(this.preview.background).padding(8).width('100%')
                 }.width('94%').padding(4).backgroundColor(this.preview.window)
               }.width('100%').constraintSize({ minHeight: 100 }).justifyContent(FlexAlign.Center).backgroundColor('#000000').borderRadius(12).padding(8)

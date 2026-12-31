@@ -20,6 +20,7 @@ export class PiPSubtitleParams {
   maxLines: number;
   bottom: number;
   style: CaptionRenderStyle;
+  shadows: ShadowOptions[] = [];
   frame: StyledSubtitleFrame | undefined;
   bounds: StyledSubtitleBounds | undefined;
   runs: SubtitleRun[] = EMPTY_SUBTITLE_RUNS;
@@ -49,7 +50,7 @@ function pipSubtitleBuilder(params: PiPSubtitleParams) {
             limit: params.maxLines, revision: params.revision, identifier: 'pipTextSubtitle', padX: 6, padY: 3, radius: 4 }).width('100%')
         } else {
         Text(params.text).fontColor(params.style.foreground).fontSize(params.style.system ? `${params.fontSize}vp` : params.fontSize).textAlign(TextAlign.Center)
-          .fontFamily(params.style.family).textShadow(captionShadows(params.style.edge))
+          .fontFamily(params.style.family).textShadow(params.shadows)
           .maxLines(params.maxLines).textOverflow({ overflow: TextOverflow.Ellipsis })
           .backgroundColor(params.style.background).borderRadius(4).padding({ left: 6, right: 6, top: 3, bottom: 3 }).width('100%')
         }
@@ -91,13 +92,14 @@ export class PiPSubtitleController extends NodeController {
   constructor(failure: () => void) { super(); this.failure = failure; }
   get isReleased(): boolean { return this.node === undefined; }
 
-  private params(): PiPSubtitleParams {
+  private params(context: UIContext): PiPSubtitleParams {
     const size = this.fontSize * this.style.scale;
     // Keep the normal line cap, but let enlarged captions use the available height.
     // Applying the original 45% budget again after scaling needlessly drops a line.
     const available = this.height - this.bottom - 10; // Column padding and text padding.
     const lines = this.height > 0 ? Math.max(1, Math.min(this.maxLines, Math.floor(available / (size * 1.4)))) : this.maxLines;
     const params = new PiPSubtitleParams(this.value, size, lines, this.bottom, this.style);
+    params.shadows = captionShadows(this.style.edge, context);
     params.revision = this.revision; params.runs = this.runs; params.positioned = this.positioned;
     // All cues of a WebVTT track share one viewport, including numbered and auto lines.
     // Recompute from the window on each update, never from the last inset dimensions.
@@ -120,7 +122,7 @@ export class PiPSubtitleController extends NodeController {
     if (!this.releaseNode()) { return null; }
     try {
       this.context = context; this.node = new BuilderNode<[PiPSubtitleParams]>(context);
-      this.node.build(wrapBuilder(pipSubtitleBuilder), this.params());
+      this.node.build(wrapBuilder(pipSubtitleBuilder), this.params(context));
       const frame = this.node.getFrameNode();
       if (!frame) { throw new Error('subtitle_node_unavailable'); }
       this.stopCaptions = SystemCaptions.observe((state) => { if (!this.closed && this.node) { const style = captionRenderStyle(state.config, '#AA000000'); if (JSON.stringify(style) !== JSON.stringify(this.style)) { this.style = style; this.update(); } } });
@@ -161,7 +163,7 @@ export class PiPSubtitleController extends NodeController {
     const node = this.node; const context = this.context;
     if (!node || !context || this.closed) { return; }
     try {
-      context.runScopedTask(() => { node.update(this.params()); });
+      context.runScopedTask(() => { node.update(this.params(context)); });
       this.failed = false;
     } catch (e) {
       // A paused player may never publish another cue. Retry once on the next
