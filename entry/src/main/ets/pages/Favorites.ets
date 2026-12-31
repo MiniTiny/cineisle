@@ -755,7 +755,7 @@ struct Favorites {
         const anchor: ListAnchor = { ids: position?.ids ?? [], filter: this.appliedFilter, offset: position?.offset };
         const step: PersonalStep = { key: this.favoriteKey(item), folder: false, anchor: anchor };
         const navigation: DetailNavigation = { origin: page.origin, visit: page.visit, steps: [step], offset: offset,
-          series: restoring ? page.series : undefined };
+          cast: restoring ? page.cast : undefined, series: restoring ? page.series : undefined };
         await router.pushUrl({ url: AppRoutes.detail, params: { item: item, navigation: navigation } });
       } else {
         await router.pushUrl({ url: AppRoutes.detail, params: { item: item } });

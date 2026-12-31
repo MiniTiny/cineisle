@@ -3,7 +3,7 @@ import { ReadArea, ReadErrorReport } from '../utils/ReadErrorReport';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { CatalogPeople } from '../utils/CatalogPeople';
 import { LengthMetrics } from '@ohos.arkui.node';
-import { AppRoutes, MainTab, ActorBookmark, DetailNavigation, PersonalReturn, detailNavigation } from '../utils/Navigation';
+import { AppRoutes, MainTab, ActorBookmark, DetailNavigation, PersonalReturn, detailNavigation, CastStep, CastRoute } from '../utils/Navigation';
 import { captureSessionIdentity } from '../utils/Accounts';
 import { MainNavigation } from '../components/MainNavigation';
 import { UiPalette } from '../utils/UiPalette';
@@ -28,7 +28,7 @@ import { CachedImage } from '../components/CachedImage';
 import { MediaGridDataSource } from '../components/MediaGridDataSource';
 import { MediaCard } from '../components/MediaCard';
 
-interface ActorRoute { personId: string; personName: string; navigation?: DetailNavigation }
+interface WorkRoute { item: MediaItem; navigation?: DetailNavigation }
 @Entry
 @Component
 struct Actor {
@@ -83,20 +83,23 @@ struct Actor {
   private workParent?: ActorBookmark;
   private ownsTab?: () => boolean;
   aboutToAppear(): void {
-    const route = router.getParams() as ActorRoute; if (!route?.personId) { router.back(); return; }
+    const route = router.getParams() as CastRoute; if (!route?.personId) { router.back(); return; }
     this.person = { Id: route.personId, Name: route.personName ?? '' };
     const client = AppService.client;
     this.client = client;
     const navigation = detailNavigation(route.navigation);
-    if (client && navigation?.origin === MainTab.Actors) {
+    const depth = navigation?.castDepth;
+    const cast = depth === undefined ? undefined : navigation?.cast?.[depth];
+    if (client && navigation && (depth === undefined ? navigation.origin === MainTab.Actors :
+      cast && MediaIdentity.same(cast.id, route.personId))) {
       const store = AppService.experience;
       const matches = captureSessionIdentity(client.session, true);
       this.ownsTab = () => this.client === client && client === AppService.client &&
         store === AppService.experience && matches(client.session);
       this.navigation = navigation;
-      this.pendingPosition = navigation.actor;
-      this.unwatched = navigation.actor?.unwatched ?? false;
-      this.tag = navigation.actor?.tag ?? '';
+      this.pendingPosition = cast ? cast.position : navigation.actor;
+      this.unwatched = this.pendingPosition?.unwatched ?? false;
+      this.tag = this.pendingPosition?.tag ?? '';
     }
     this.refresh();
   }
@@ -395,6 +398,20 @@ struct Actor {
     return { tag: this.tag, unwatched: this.unwatched, expanded: this.overviewExpanded, firstId: first, offset: offset };
   }
 
+  private creditNavigation(route: DetailNavigation, position: ActorBookmark, restoring: boolean): DetailNavigation {
+    const depth = route.castDepth;
+    const step = depth === undefined ? undefined : route.cast?.[depth];
+    let path = restoring ? route.cast : undefined;
+    if (depth !== undefined && step && !restoring) {
+      const current: CastStep = { parent: step.parent, id: step.id, type: step.type,
+        series: step.series, offset: step.offset, position: position };
+      path = (route.cast ?? []).slice(0, depth).concat([current]);
+    }
+    return { origin: route.origin, visit: route.visit, collection: route.collection, steps: route.steps,
+      actor: step ? route.actor : position, cast: path, castDepth: depth === undefined ? undefined : depth + 1,
+      offset: restoring ? route.offset : undefined, series: restoring ? route.series : undefined };
+  }
+
   private tabAction(): (target: number) => void {
     const route = this.navigation;
     const visit = this.readVisit;
@@ -402,10 +419,14 @@ struct Actor {
       if (!route || this.navigation !== route || !this.ownsTab?.() || visit !== this.readVisit ||
         this.leaving || !this.visible || this.locked || !AppLock.permit() ||
         (target === MainTab.Discover && AppService.experience?.snapshot().offline)) { return; }
-      const result: PersonalReturn = { visit: route.visit, target: target, actor: this.pendingPosition ?? this.bookmark(),
-        offset: this.pendingPosition?.workId ? route.offset : undefined };
+      const saved = this.creditNavigation(route, this.pendingPosition ?? this.bookmark(), !!this.pendingPosition?.workId);
+      const result: PersonalReturn = { visit: route.visit, target: target, actor: saved.actor, cast: saved.cast,
+        collection: saved.collection, steps: saved.steps, series: saved.series, offset: saved.offset };
       this.leaving = true;
-      try { router.back({ url: AppRoutes.index, params: result }); }
+      try {
+        if (route.castDepth !== undefined && target === route.origin) { router.back(); }
+        else { router.back({ url: AppRoutes.index, params: result }); }
+      }
       catch (e) { this.leaving = false; this.message = errorText(e as Error); }
     };
   }
@@ -445,6 +466,23 @@ struct Actor {
     }
   }
 
+  private returnToWork(route: DetailNavigation, work: MediaItem): boolean {
+    if (route.castDepth === undefined) { return false; }
+    const stack = this.getUIContext().getRouter();
+    for (let index = stack.getState().index - 1; index > 0; --index) {
+      const state = stack.getStateByIndex(index);
+      const params = state?.params as WorkRoute;
+      if (state?.index !== index || params?.navigation?.visit !== route.visit ||
+        params.navigation.origin !== route.origin) { break; }
+      if (params.item?.Type === work.Type && MediaIdentity.same(params.item.Id, work.Id)) {
+        this.leaving = true;
+        stack.back(index);
+        return true;
+      }
+    }
+    return false;
+  }
+
   private async openWork(item: MediaItem, saved?: ActorBookmark): Promise<void> {
     if (!this.canAct() || this.leaving) { return; }
     const current = this.shown().find((value: MediaItem) => MediaIdentity.same(value.Id, item.Id) && value.Type === item.Type);
@@ -455,13 +493,13 @@ struct Actor {
     if (route && !this.ownsTab?.()) { return; }
     try {
       if (route) {
+        if (!saved && this.returnToWork(route, current)) { return; }
         const parent = saved ?? this.bookmark();
         this.workParent = { tag: parent.tag, unwatched: parent.unwatched, expanded: parent.expanded,
           firstId: parent.firstId, offset: parent.offset };
         const actor: ActorBookmark = { tag: parent.tag, unwatched: parent.unwatched, expanded: parent.expanded,
           firstId: parent.firstId, offset: parent.offset, workId: current.Id, workType: current.Type };
-        const navigation: DetailNavigation = { origin: MainTab.Actors, visit: route.visit,
-          actor: actor, offset: saved ? route.offset : undefined, series: saved ? route.series : undefined };
+        const navigation = this.creditNavigation(route, actor, saved !== undefined);
         this.leaving = true;
         await router.pushUrl({ url: AppRoutes.detail, params: { item: current, navigation: navigation } });
       } else {
@@ -764,7 +802,7 @@ struct Actor {
       }
       if (!this.locked && this.navigation) {
         ForEach([this.readVisit], (_visit: number) => {
-          MainNavigation({ tab: MainTab.Actors, offline: this.offlineTab, onSelect: this.tabAction() })
+          MainNavigation({ tab: this.navigation!.origin, offline: this.offlineTab, onSelect: this.tabAction() })
         }, (visit: number) => 'tabs-' + visit)
       }
     }.width('100%').height('100%').onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number.parseFloat(String(area.width)); this.viewportHeight = Number.parseFloat(String(area.height)); })

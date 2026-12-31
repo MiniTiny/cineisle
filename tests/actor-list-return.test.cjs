@@ -419,6 +419,151 @@ for (const target of ['tab_actors', 'tab_more']) test('a work opened from a prof
   f.p.aboutToDisappear();
 });
 
+const castMovie = { Id: 'source', Name: 'Before', Type: 'Movie', People: [person] };
+const castStep = { parent: 'source', type: 'Movie', id, offset: 220 };
+function stackFor(p, pages = []) {
+  const ctx = p.getUIContext(), jumps = [];
+  p.getUIContext = () => ({ ...ctx, getRouter: () => ({
+    getState: () => ({ index: pages.length + 1 }),
+    getStateByIndex: index => ({ index, params: pages[index - 1] }),
+    back: index => jumps.push(index)
+  }) });
+  return jumps;
+}
+async function castDetail(navigation, item = castMovie, options = {}) {
+  h.reset(); strings.initializeStrings(h.context.resourceManager); h.activate();
+  const pushed = [], backs = [], scrolls = [], layouts = new Set();
+  const { view: p } = render('Detail', { item, appService: service, appLock: AppLock, strings,
+    loaded: false, locked: false, busy: false,
+    router: { getParams: () => copy({ item, navigation, seriesDepth: options.depth }),
+      pushUrl: async r => { if (options.reject) throw Error('route'); pushed.push(copy(r)); }, back: r => backs.push(r) },
+    detailData: { loadDetail: async () => ({ item, children: options.children ?? [], warning: '', offline: !!options.cache }) }
+  });
+  const ctx = p.getUIContext();
+  p.getUIContext = () => ({ ...ctx, getUIObserver: () => ({
+    on: (e, fn) => layouts.add(fn), off: (e, fn) => layouts.delete(fn)
+  }) });
+  const jumps = stackFor(p, options.stack);
+  p.detailScroller = { currentOffset: () => ({ yOffset: 220 }), scrollTo: v => scrolls.push(v.yOffset) };
+  const ready = p.aboutToAppear(); p.onPageShow(); await ready; await tick();
+  return { p, pushed, backs, jumps, scrolls, layout: () => [...layouts].forEach(fn => fn()) };
+}
+const home = { origin: 1, visit: 9 };
+const creditPosition = { ...bookmark, workId: 'work-3', workType: 'Movie' };
+for (const origin of [0, 1, 4]) test('cast tab from ' + origin + ' preserves the profile and pops to its own work', async () => {
+  const a = await castDetail({ ...home, origin });
+  await a.p.openPerson({ ...person, Id: alias, Name: 'stale' }); await a.p.openPerson(person);
+  assert.equal(a.pushed.length, 1);
+  const params = a.pushed[0].params;
+  assert.equal(params.personName, 'Indigo');
+  assert.deepEqual(params.navigation.cast, [castStep]);
+  a.p.aboutToDisappear();
+  const b = profile(params); await tick();
+  b.draw().find(n => n.type === 'Checkbox').attrs.onChange[0](true);
+  b.control('actor_overview_expand')();
+  b.draw().find(n => n.type === 'List').attrs.onScrollIndex[0](2);
+  const leave = b.control(origin === 4 ? 'tab_home' : 'tab_more'); leave(); leave();
+  assert.equal(b.backs.length, 1);
+  const result = copy(b.backs[0].params);
+  assert.deepEqual(result.cast, [{ ...castStep, position: bookmark }]);
+  assert.equal(result.actor, undefined);
+  b.p.aboutToDisappear();
+  const c = await castDetail({ ...home, origin, cast: result.cast });
+  assert.equal(c.pushed.length, 1); c.p.aboutToDisappear();
+  const d = profile(c.pushed[0].params); await tick(); d.layout();
+  assert.equal(d.p.unwatched, true); assert.equal(d.p.overviewExpanded, true);
+  assert.deepEqual(d.jumps, [[2, 19]]);
+  d.p.tabAction()(origin); assert.deepEqual(d.backs, [undefined]); d.p.aboutToDisappear();
+});
+test('cast credit preserves the root actor and separates the two reading positions', async () => {
+  const root = { ...bookmark, workId: 'source', workType: 'Movie' };
+  const route = { origin: 3, visit: 9, actor: root };
+  const a = await castDetail(route); await a.p.openPerson(person); a.p.aboutToDisappear();
+  const b = profile(a.pushed[0].params); await tick(); stackFor(b.p, [{ navigation: route, item: castMovie }]);
+  await b.p.openWork(b.p.works[3]); assert.equal(b.pushed.length, 1);
+  const { navigation, item } = b.pushed[0].params; b.p.aboutToDisappear();
+  assert.deepEqual(navigation.actor, root);
+  assert.equal(navigation.cast[0].position.workId, item.Id);
+  assert.equal(navigation.castDepth, 1);
+  const c = await castDetail(navigation, item);
+  c.p.detailScroller.currentOffset = () => ({ yOffset: 910 });
+  c.p.tabAction()(4);
+  const result = copy(c.backs[0].params); c.p.aboutToDisappear();
+  assert.equal(result.offset, 910); assert.equal(result.cast[0].offset, 220);
+  const d = await castDetail({ ...route, cast: result.cast, offset: result.offset });
+  const e = profile(d.pushed[0].params); await tick(); d.p.aboutToDisappear();
+  assert.equal(e.pushed[0].params.navigation.offset, 910);
+  assert.deepEqual(e.pushed[0].params.navigation.actor, root);
+  assert.equal(e.pushed[0].params.item.Id, item.Id); e.p.aboutToDisappear();
+});
+for (const change of ['removed', 'role', 'id', 'type', 'cache', 'reject']) {
+  test('cast restore consumes the request once on ' + change, async () => {
+    const item = copy(castMovie);
+    if (change === 'removed') item.People = [];
+    if (change === 'role') item.People[0].Type = 'Director';
+    if (change === 'id') item.Id = 'changed';
+    if (change === 'type') item.Type = 'Series';
+    const f = await castDetail({ ...home, cast: [castStep] }, item, { cache: change === 'cache', reject: change === 'reject' });
+    f.layout(); assert.equal(f.pushed.length, 0);
+    assert.equal(f.p.leavingTab, false); assert.equal(f.p.pendingCast, undefined);
+    f.p.tabAction()(4); assert.equal(f.backs[0].params.cast, undefined); f.p.aboutToDisappear();
+  });
+}
+test('a parent season is resolved before its cast and Back never replays the person', async () => {
+  const item = { ...castMovie, Id: 'season', Type: 'Season', SeriesId: 'show' };
+  const series = [{ parent: 'show', id: 'season', kind: 'Season', width: 360, height: 800, scale: 1 }];
+  const path = { ...home, cast: [{ ...castStep, parent: 'season', type: 'Season', series, position: creditPosition }], offset: 430 };
+  const a = await castDetail(path, { Id: 'show', Name: 'Coast', Type: 'Series' }, { children: [item] });
+  assert.equal(a.pushed[0].url, 'pages/Detail'); a.p.aboutToDisappear();
+  const b = await castDetail(a.pushed[0].params.navigation, item, { depth: 1 });
+  assert.equal(b.pushed[0].url, 'pages/Actor'); assert.equal(b.pushed[0].params.navigation.offset, 430);
+  b.p.onPageHide(); b.p.onPageShow(); await tick(); assert.equal(b.pushed.length, 1); b.p.aboutToDisappear();
+});
+test('same-visit person and work ancestors are reused', async () => {
+  const parent = { navigation: home, item: works()[1] };
+  const params = { personId: id, personName: person.Name, navigation: { ...home, castDepth: 0,
+    cast: [{ ...castStep, parent: parent.item.Id }] } };
+  const a = profile(params); await tick();
+  const jumps = stackFor(a.p, [parent]); await a.p.openWork(parent.item);
+  assert.deepEqual(jumps, [1]); assert.equal(a.pushed.length, 0); a.p.aboutToDisappear();
+  const route = { ...home, castDepth: 1, cast: [{ ...castStep, position: creditPosition }] };
+  const b = await castDetail(route, works()[3], { stack: [parent, params] });
+  await b.p.openPerson(person); assert.deepEqual(b.jumps, [2]); assert.equal(b.pushed.length, 0); b.p.aboutToDisappear();
+  const c = await castDetail(route, works()[3], { stack: [{ ...params, navigation: { ...home, visit: 8 } }] });
+  await c.p.openPerson(person); assert.deepEqual(c.jumps, []); assert.equal(c.pushed.length, 1); c.p.aboutToDisappear();
+});
+test('a second actor keeps the first credit and drops the missing final work', async () => {
+  const previous = { ...castStep, id: 'first-actor', position: creditPosition };
+  const route = { ...home, cast: [previous], castDepth: 1 };
+  const a = await castDetail(route, works()[3]);
+  await a.p.openPerson(person);
+  const params = a.pushed[0].params;
+  assert.equal(params.navigation.castDepth, 1);
+  assert.deepEqual(params.navigation.cast[0], previous);
+  a.p.aboutToDisappear();
+  params.navigation.cast[1].position = { ...bookmark, workId: 'gone', workType: 'Movie' };
+  const b = profile(params); await tick(); b.layout();
+  assert.equal(b.pushed.length, 0); assert.deepEqual(b.jumps, [[2, 19]]);
+  b.control('tab_more')();
+  const saved = copy(b.backs[0].params);
+  assert.deepEqual(saved.cast[0], previous); assert.equal(saved.cast[1].position.workId, undefined);
+  b.p.aboutToDisappear();
+});
+test('a cast action cannot leave after replacement of the session or a page hide', async () => {
+  const a = await castDetail(home);
+  service.client.session.userId = 'other';
+  await a.p.openPerson(person); assert.equal(a.pushed.length, 0);
+  a.p.onPageHide(); await a.p.openPerson(person); assert.equal(a.pushed.length, 0);
+  a.p.aboutToDisappear();
+});
+test('invalid cast paths cannot activate profile controls', async () => {
+  for (const cast of [[{ ...castStep, id: 'other' }], [castStep, castStep], [null],
+    [{ ...castStep, position: { ...bookmark, offset: Infinity } }], Array(5).fill({ ...castStep, position: creditPosition })]) {
+    const f = profile({ personId: id, personName: person.Name, navigation: { ...home, cast, castDepth: 0 } });
+    await tick(); assert.equal(f.control('tab_home'), undefined); f.p.aboutToDisappear();
+  }
+});
+
 (async () => {
   for (const [name, run] of tests) {
     await run();
