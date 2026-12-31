@@ -1131,8 +1131,13 @@ struct Player {
     this.cancelGesture();
     this.showControls();
     this.pipRequested = true;
-    // Only the system window callback confirms activation. Both entry points share the in-flight request.
-    try { await system.startPiP(); }
+    const load = this.loadRevision;
+    const route = this.route;
+    // Activation invalidates the menu itself. Bind the handoff to the media and page instead.
+    const canLeave = (): boolean => this.system === system && this.canControlPlayback() && !this.returning &&
+      !this.busy && !this.settingsBusy && this.loadRevision === load && this.route === route &&
+      ['prepared', 'playing', 'paused'].includes(this.state);
+    try { await system.startPiP(false, canLeave); }
     catch (error) {
       if (current() && this.system === system && this.canControlPlayback() && !this.pipActive) {
         this.setMessage(text('pip_failed'));

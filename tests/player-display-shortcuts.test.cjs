@@ -138,6 +138,7 @@ for (const failure of [false, true]) test('real controller, delayed native PiP '
     p.controlsVisible = true;
     const hit = kind => p.quickClick(kind, p.menuRevision)();
     hit('night'); assert.equal(p.night, true);
+    sdk.context.moveAbilityToBackground = async () => {};
     sdk.failPiP = failure; sdk.startPiPWait = gate.promise;
     hit('pip'); hit('pip'); await h.settle();
     assert.equal(sdk.windows.length, 1); assert.equal(p.pipActive, false);
@@ -155,6 +156,7 @@ for (const failure of [false, true]) test('real controller, delayed native PiP '
     assert.equal(p.pipActive, false); assert.equal(p.night, true);
     assert.equal(h.nativePlayers.length, 1);
   } finally {
+    delete sdk.context.moveAbilityToBackground;
     gate.resolve(); p.aboutToDisappear(); await system.dispose(); await h.settle();
   }
 });
@@ -213,6 +215,104 @@ for (const extra of [{ state: 'error' }, { busy: true }, { options: true }]) {
     assert.deepEqual(f.ui.events.filter(e => e[0] === 'back'), [['back']]);
   });
 }
+
+async function manualWindow(run) {
+  const route = h.route(), sdk = h.systemPlatform, moves = [];
+  h.setRoute(route);
+  h.AppService.client.report = async () => {};
+  const p = new h.Player(); p.aboutToAppear();
+  const system = p.system, gate = h.deferred();
+  sdk.context.moveAbilityToBackground = async () => { moves.push(p.pipActive); };
+  try {
+    await system.initialize(); p.surfaceId = 'video';
+    await p.controller.open(route, p.surfaceId); await h.settle();
+    p.controlsVisible = true;
+    const hit = () => p.quickClick('pip', p.menuRevision)();
+    await run({ p, sdk, system, moves, hit, gate });
+  } finally {
+    gate.resolve(); p.aboutToDisappear(); await system.dispose(); await h.settle();
+    delete sdk.context.moveAbilityToBackground;
+  }
+}
+
+for (const paused of [false, true]) test('manual PiP moves the parent once after activation, paused=' + paused, () =>
+  manualWindow(async ({ p, sdk, system, moves, hit, gate }) => {
+    if (paused) await system.pause();
+    sdk.startPiPWait = gate.promise;
+    hit(); hit(); await h.settle();
+    assert.equal(sdk.windows.length, 1);
+    assert.deepEqual(moves, []);
+    gate.resolve(); await h.settle();
+    assert.deepEqual(moves, [true]);
+    const win = sdk.windows[0];
+    await win.emit('stateChange', 2);
+    await system.background(true); p.onPageHide(); await h.settle();
+    assert.equal(p.pipActive, true);
+    assert.equal(p.state, paused ? 'paused' : 'playing');
+    await win.emit('stateChange', 5);
+    await win.stopPiP(); p.onPageShow(); system.foreground(true); await h.settle();
+    assert.deepEqual(moves, [true]);
+    assert.equal(p.pipActive, false);
+    assert.equal(p.state, paused ? 'paused' : 'playing');
+  }));
+
+for (const action of ['close', 'hidden', 'return', 'source', 'lock', 'back', 'failed', 'dispose']) {
+  test('delayed manual PiP cannot send another foreground visit home after ' + action, () =>
+    manualWindow(async ({ p, sdk, system, moves, hit, gate }) => {
+      sdk.startPiPWait = gate.promise;
+      hit(); await h.settle();
+      assert.equal(sdk.windows.length, 1);
+      if (action === 'close') system.stopPiP();
+      if (action === 'hidden' || action === 'return') await system.background(true);
+      if (action === 'return') system.foreground(true);
+      if (action === 'source') p.loadRevision++;
+      if (action === 'lock') h.load('service/AppLock.ets').AppLock.locked = true;
+      if (action === 'back') p.goBack();
+      if (action === 'failed') sdk.failPiP = true;
+      if (action === 'dispose') system.dispose();
+      gate.resolve(); await h.settle();
+      assert.deepEqual(moves, []);
+      if (action !== 'hidden') assert.equal(p.pipActive, false);
+    }));
+}
+
+test('move denial returns video to the player and allows a second manual attempt', () =>
+  manualWindow(async ({ p, sdk, moves, hit }) => {
+    sdk.context.moveAbilityToBackground = () => { throw Error('unsupported'); };
+    hit(); await h.settle();
+    assert.equal(p.message, 'pip_failed');
+    assert.equal(sdk.windows[0].stopped, 1);
+    assert.equal(p.pipActive, false);
+    assert.equal(p.state, 'playing');
+    sdk.context.moveAbilityToBackground = async () => { moves.push(p.pipActive); };
+    hit(); await h.settle();
+    assert.deepEqual(moves, [true]);
+  }));
+
+test('a delayed move error cannot close a newer window on the same controller', () =>
+  manualWindow(async ({ p, sdk, moves, hit, gate }) => {
+    sdk.context.moveAbilityToBackground = () => { moves.push(p.pipActive); return gate.promise.then(() => { throw Error('late'); }); };
+    hit(); await h.settle();
+    const win = sdk.windows[0];
+    await win.stopPiP(); await h.settle();
+    sdk.context.moveAbilityToBackground = async () => { moves.push(p.pipActive); };
+    hit(); await h.settle();
+    assert.deepEqual(moves, [true, true]);
+    gate.resolve(); await h.settle();
+    assert.equal(win.stopped, 1);
+    assert.equal(p.pipActive, true);
+    assert.notEqual(p.message, 'pip_failed');
+  }));
+
+test('Home with automatic entry never moves the ability a second time', () =>
+  manualWindow(async ({ p, sdk, system, moves }) => {
+    p.ui.autoPiP = true; system.refreshAutoPiP(); await h.settle();
+    const win = sdk.windows[0]; assert.equal(win.auto, true);
+    await win.autoEnter(); await system.background(true); await h.settle();
+    assert.equal(p.pipActive, true);
+    assert.deepEqual(moves, []);
+  }));
+
 
 let done = 0;
 process.on('beforeExit', () => { if (done !== tests.length) process.exitCode = 1; });
