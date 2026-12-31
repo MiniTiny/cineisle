@@ -187,4 +187,100 @@ test('permanent STOP while a shared pause is pending revokes recovery without du
 test('failed shared pause releases its owner and rejects late automatic recovery',()=>runCase(async r=>{const gate=delayedSharedPause(r);r.n.emit('audioInterrupt',resume);await p.settle();gate.reject(new Error('shared pause fixture'));await p.settle();await gain(r);assert.equal(r.c.snapshot().state,'error');assert.equal(plays(r.n),1);assert.equal(r.n.calls.filter(x=>x[0]==='release').length,1);}));
 test('explicit play after shared pause cannot bypass a rejected permission recheck',()=>runCase(async r=>{const gate=delayedSharedPause(r);r.c.view.beforePlay=async()=>false;const play=r.c.play();await p.settle();gate.resolve();assert.equal(await play,false);assert.equal(r.n.state,'paused');assert.equal(plays(r.n),1);}));
 test('new manual pause overrides an explicit-play permission recheck after shared pause acknowledgement',()=>runCase(async r=>{const gate=delayedSharedPause(r),permit=p.deferred();r.c.view.beforePlay=()=>permit.promise;const play=r.c.play();await p.settle();gate.resolve();await p.settle();await r.c.pausePlayback();permit.resolve(true);assert.equal(await play,false);assert.equal(r.n.state,'paused');assert.equal(plays(r.n),1);}));
+// The audioInterrupt and AVPlayer state streams need not reach the controller together.
+function quickFocus(r) {
+  r.n.emit('audioInterrupt', pause);
+  r.n.emit('audioInterrupt', resume);
+}
+test('early focus gain waits for the forced pause and resumes from the latest seek once', () => runCase(async r => {
+  let checks = 0;
+  r.c.view.beforePlay = async () => { ++checks; return true; };
+  quickFocus(r);
+  await gain(r);
+  assert.equal(checks, 0);
+  assert.equal(plays(r.n), 1);
+  assert.equal(r.n.calls.some(call => call[0] === 'pause'), false);
+  r.c.seek(14000);
+  r.n.change('paused');
+  await p.settle();
+  await gain(r);
+  assert.equal(r.n.state, 'playing');
+  assert.equal(checks, 1);
+  assert.equal(plays(r.n), 2);
+  assert.equal(r.c.snapshot().position, 14000);
+}));
+test('permission is evaluated at the delayed pause even if unavailable on gain', () => runCase(async r => {
+  let allowed = false;
+  r.c.view.beforePlay = async () => allowed;
+  quickFocus(r);
+  await p.settle();
+  allowed = true;
+  r.n.change('paused');
+  await p.settle();
+  assert.equal(r.n.state, 'playing');
+  assert.equal(plays(r.n), 2);
+}));
+test('a second loss invalidates early gain until a new matching resume', () => runCase(async r => {
+  quickFocus(r);
+  await p.settle();
+  r.n.emit('audioInterrupt', pause);
+  r.n.change('paused');
+  await p.settle();
+  assert.equal(plays(r.n), 1);
+  await gain(r);
+  assert.equal(plays(r.n), 2);
+}));
+for (const reason of ['manual', 'stop', 'hide', 'completion', 'failure', 'replacement', 'close']) {
+  test('early gain cannot replay after ' + reason, () => runCase(async r => {
+    let checks = 0;
+    r.c.view.beforePlay = async () => { ++checks; return true; };
+    quickFocus(r);
+    await p.settle();
+    if (reason === 'manual') await r.c.pausePlayback();
+    if (reason === 'stop') r.n.emit('audioInterrupt', stop);
+    if (reason === 'hide') { await r.c.hide(false, true); r.c.show(); assert.equal(r.c.resumeOnReturn, false); }
+    if (reason === 'completion') r.n.change('completed');
+    if (reason === 'failure') r.n.emit('error', {});
+    if (reason === 'replacement') await r.c.open(p.route(p.episode('other', 1, 3)), 'other', 0, true);
+    if (reason === 'close') await r.c.close();
+    r.n.change('paused');
+    await gain(r);
+    assert.equal(plays(r.n), 1);
+    assert.equal(checks, 0);
+    if (reason === 'replacement') assert.equal(plays(p.nativePlayers.at(-1)), 0);
+  }));
+}
+test('permission pending after late pause cannot outlive manual pause or be duplicated', () => runCase(async r => {
+  let checks = 0;
+  const gate = p.deferred();
+  r.c.view.beforePlay = () => { ++checks; return gate.promise; };
+  quickFocus(r);
+  await p.settle();
+  assert.equal(checks, 0);
+  r.n.change('paused');
+  r.n.change('paused');
+  await gain(r);
+  assert.equal(checks, 1);
+  await r.c.pausePlayback();
+  gate.resolve(true);
+  await p.settle();
+  assert.equal(plays(r.n), 1);
+  assert.equal(r.n.state, 'paused');
+}));
+test('permission denied at the delayed pause consumes gain without retrying', () => runCase(async r => {
+  let allowed = true;
+  const checks = [];
+  r.c.view.beforePlay = async () => { checks.push(allowed); return allowed; };
+  quickFocus(r);
+  await p.settle();
+  allowed = false;
+  r.n.change('paused');
+  await p.settle();
+  allowed = true;
+  await gain(r);
+  assert.deepEqual(checks, [false]);
+  assert.equal(plays(r.n), 1);
+  assert.equal(await r.c.play(), true);
+}));
+
 (async()=>{for(const[name,run]of tests){await run();console.log('PASS '+name);}console.log(tests.length+' audio interruption resume regressions passed. Controller fixtures; actual platform and both-engine validation remain separate.');})().catch(e=>{console.error(e);process.exitCode=1;});

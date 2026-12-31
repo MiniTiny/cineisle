@@ -73,6 +73,7 @@ function distinctPreparedTracks(tracks: PlaybackTrack[]): PlaybackTrack[] {
 }
 
 enum SubtitleWait { None, Local, All }
+enum FocusResume { None, AwaitGain, AwaitPause }
 
 interface ActiveSubtitleRead extends PlaybackSubtitleRead {
   revokedAt?: number;
@@ -196,7 +197,7 @@ export class PlaybackController {
   private configured: boolean = false;
   private starting: Promise<void> | undefined;
   private intentRevision: number = 0;
-  private resumePending: boolean = false;
+  private focusResume: FocusResume = FocusResume.None;
   private pendingPause: Promise<void> | undefined;
   private preparation: Promise<void> | undefined;
   private hidden: boolean = false;
@@ -478,7 +479,7 @@ export class PlaybackController {
   private pauseOnReload(): boolean {
     // Play can be queued behind a native pause. A focus interruption still
     // requires its own resume, even when playback had previously been requested.
-    const queuedPlay = this.pendingPause !== undefined && !this.resumePending;
+    const queuedPlay = this.pendingPause !== undefined && this.focusResume === FocusResume.None;
     return !this.playRequested || (this.paused && !queuedPlay);
   }
 
@@ -587,6 +588,10 @@ export class PlaybackController {
           this.stopClockWatch();
           this.paused = true; if (this.started) { this.send('Progress'); }
           this.syncStyled();
+          if (this.focusResume === FocusResume.AwaitPause && this.active(player, generation)) {
+            this.focusResume = FocusResume.None;
+            this.resumeInterrupted(player, generation, this.intentRevision);
+          }
         } else if (state === 'completed') {
           this.setDucking(player, false);
           this.requestPlayback(false);
@@ -641,7 +646,7 @@ export class PlaybackController {
   cancelForegroundResume(): void { this.suspended = false; }
 
   private requestPlayback(playing: boolean): number {
-    this.playRequested = playing; this.resumePending = false; this.suspended = false;
+    this.playRequested = playing; this.focusResume = FocusResume.None; this.suspended = false;
     return ++this.intentRevision;
   }
 
@@ -694,7 +699,7 @@ export class PlaybackController {
       else {
         // Native stateChange('paused') can precede audioInterrupt. Keep the
         // requested play intent separately from that observed platform state.
-        this.resumePending = this.resumePending || (this.playRequested && this.started);
+        this.focusResume = this.playRequested && this.started ? FocusResume.AwaitGain : FocusResume.None;
         ++this.intentRevision;
       }
       this.paused = true; this.syncStyled();
@@ -713,8 +718,14 @@ export class PlaybackController {
       this.view.interrupted?.();
     } else if (event.eventType === audio.InterruptType.INTERRUPT_TYPE_END &&
       event.forceType === audio.InterruptForceType.INTERRUPT_SHARE && event.hintType === audio.InterruptHint.INTERRUPT_HINT_RESUME &&
-      this.resumePending && this.playRequested) {
-      this.resumePending = false;
+      this.focusResume === FocusResume.AwaitGain && this.playRequested) {
+      // The native pause and the audio focus notifications arrive independently.
+      // A shared pause already has its own acknowledgement in pendingPause.
+      if (!this.pendingPause && player.state === 'playing') {
+        this.focusResume = FocusResume.AwaitPause;
+        return;
+      }
+      this.focusResume = FocusResume.None;
       this.resumeInterrupted(player, generation, this.intentRevision);
     }
   }
