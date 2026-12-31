@@ -7,6 +7,170 @@ const { SessionStore } = h.load('service/SessionStore.ets');
 const { AppService } = h.load('service/AppService.ets');
 const tests = [], test = (name, fn) => tests.push([name, fn]);
 
+function disconnected(name, run) {
+  test(name, async () => {
+    const { NetworkPreferences } = h.load('service/NetworkPreferences.ets');
+    const { NetworkOptions, NetworkPolicy } = h.load('utils/NetworkOptions.ts');
+    const load = NetworkPreferences.load, probe = NetworkPolicy.networkAvailable, saved = NetworkPolicy.snapshot();
+    NetworkPreferences.load = async () => {};
+    NetworkPolicy.networkAvailable = () => false;
+    NetworkPolicy.publish(new NetworkOptions());
+    try { await run(NetworkPolicy); }
+    finally {
+      PendingSync.stop(); await PendingSync.jobs;
+      NetworkPolicy.publish(saved); NetworkPolicy.networkAvailable = probe;
+      NetworkPreferences.load = load;
+    }
+  });
+}
+for (const played of [true, false]) disconnected('disconnected watched change ' + played, async policy => {
+  const client = await save('a'), item = { ...h.film('film'), UserData: { Played: !played, PlaybackPositionTicks: 45000000 } };
+  const calls = [];
+  for (const method of ['played', 'favorite', 'offlinePosition']) {
+    client[method] = async (id, value, admit) => { await admit(); calls.push([method, id, value]); };
+  }
+  assert.equal(await AppService.edit(item, false, played), true);
+  assert.equal(await AppService.edit(item, true, true), true);
+  const state = cold(client), ticks = played ? 0 : 45000000;
+  assert.deepEqual(calls, []);
+  assert.deepEqual(state.pending.map(p => [p.field, p.value]), [['played', played], ['favorite', true]]);
+  assert.deepEqual(state.positions.map(p => [p.id, p.ticks]), [['film', ticks]]);
+  assert.equal(state.offline, false);
+  assert.equal(state.syncNextAt ?? 0, 0);
+  assert.equal(state.syncAttempts ?? 0, 0);
+  policy.networkAvailable = () => true;
+  await AppService.flushPending(); await AppService.flushPending();
+  assert.deepEqual(calls, [['played', 'film', played], ['favorite', 'film', true], ['offlinePosition', 'film', ticks]]);
+  assert.equal(cold(client).pending.length + cold(client).positions.length, 0);
+});
+for (const mode of ['disabled', 'unknown', 'failed probe']) disconnected('foreground writes stay online for ' + mode, async policy => {
+  if (mode === 'disabled') policy.publish({ ...policy.snapshot(), autoCache: false });
+  if (mode === 'unknown') policy.networkAvailable = undefined;
+  if (mode === 'failed probe') policy.networkAvailable = () => { throw Error('unsupported'); };
+  const client = await save('a');
+  client.versionResolved = true; h.queue.push(h.response({}), h.response({}));
+  assert.equal(await AppService.edit(h.film('film'), true, false), false);
+  assert.equal(await AppService.edit(h.film('film'), false, true), false);
+  assert.deepEqual(methods(), ['DELETE', 'POST']);
+  assert.equal(cold(client).pending.length + cold(client).positions.length, 0);
+});
+for (const replay of [false, true]) disconnected('network lost during version discovery replay=' + replay, async policy => {
+  const client = await save('a', s => { if (replay) stage(s, 'favorite'); });
+  policy.networkAvailable = () => true;
+  const gate = pauseProbe(client);
+  const request = replay ? AppService.flushPending() : AppService.edit(h.film('movie'), true, true);
+  await nextTurn(); onlyProbe();
+  policy.networkAvailable = () => false;
+  gate.resolve(probeReply());
+  const result = await request;
+  if (!replay) assert.equal(result, true);
+  onlyProbe();
+  assert.equal(cold(client).pending.length, 1);
+  assert.equal(cold(client).syncAttempts ?? 0, 0);
+  policy.networkAvailable = () => true;
+  await AppService.flushPending();
+  assert.deepEqual(methods(), ['GET', 'POST']);
+  assert.equal(cold(client).pending.length, 0);
+});
+disconnected('disconnected manual retry preserves prior refusal and attempt budget', async policy => {
+  const client = await save('a', s => { stage(s, 'favorite'); s.syncAttempts = 3; s.syncBlocked = true; });
+  const before = cold(client);
+  await assert.rejects(AppService.flushPending(), /network_failed/);
+  assert.deepEqual(cold(client), before);
+  assert.deepEqual(methods(), []);
+  policy.networkAvailable = () => true;
+  client.versionResolved = true; h.queue.push(h.response({}));
+  await AppService.flushPending();
+  assert.deepEqual(methods(), ['POST']);
+  assert.equal(cold(client).pending.length, 0);
+});
+disconnected('worker waits for connectivity without validation or backoff', async policy => {
+  const client = await save('a', s => stage(s, 'favorite'));
+  const log = [];
+  client.validateAccount = async admit => { await admit(); log.push('validate'); };
+  client.favorite = async (id, value, admit) => { await admit(); log.push('write'); };
+  configureOwner();
+  const before = cold(client);
+  await PendingSync.run(); await PendingSync.run();
+  assert.deepEqual(log, []); assert.deepEqual(cold(client), before);
+  policy.networkAvailable = () => true;
+  await PendingSync.run(); await PendingSync.run();
+  assert.deepEqual(log, ['validate', 'write']);
+  assert.equal(cold(client).pending.length, 0);
+});
+disconnected('disconnect after validation holds the entire replay until next wake', async policy => {
+  const client = await save('a', s => stage(s, 'played'));
+  let online = true, sent = 0;
+  policy.networkAvailable = () => online;
+  client.validateAccount = async admit => { await admit(); online = false; };
+  client.played = async () => { sent++; };
+  configureOwner();
+  const before = cold(client);
+  await PendingSync.run();
+  assert.deepEqual(cold(client), before); assert.equal(sent, 0);
+  client.validateAccount = async () => {}; online = true;
+  await PendingSync.run();
+  assert.equal(sent, 1); assert.equal(cold(client).pending.length, 0);
+});
+disconnected('a completed write is acknowledged after loss but its sibling waits', async policy => {
+  const client = await save('a', s => { s.pending = ['first', 'second'].map(edit); });
+  let online = true;
+  const sent = [];
+  policy.networkAvailable = () => online;
+  client.favorite = async (id, value, admit) => { await admit(); sent.push(id); online = false; };
+  configureOwner();
+  await PendingSync.run();
+  assert.deepEqual(sent, ['first']);
+  assert.deepEqual(cold(client).pending.map(p => p.id), ['second']);
+  online = true; await PendingSync.run();
+  assert.deepEqual(sent, ['first', 'second']); assert.equal(cold(client).pending.length, 0);
+});
+
+disconnected('a watched edit losing connectivity behind another mutation keeps its position', async policy => {
+  const client = await save('a'), gate = h.deferred();
+  const item = { ...h.film('movie'), UserData: { Played: true, PlaybackPositionTicks: 32000000 } };
+  policy.networkAvailable = () => true;
+  const first = AppService.mutation(AppService.mutationKey(client, item.Id, 'played'), () => gate.promise);
+  const pending = AppService.edit(item, false, false);
+  await nextTurn();
+  assert.equal(cold(client).pending.length, 0);
+  policy.networkAvailable = () => false;
+  gate.resolve(); await first;
+  assert.equal(await pending, true);
+  assert.deepEqual(methods(), []);
+  assert.deepEqual(cold(client).positions.map(v => v.ticks), [32000000]);
+  assert.deepEqual(cold(client).pending.map(v => v.value), [false]);
+});
+disconnected('late permission rejection still blocks automatic replay after connection loss', async policy => {
+  const client = await save('a', s => stage(s, 'favorite'));
+  configureOwner();
+  policy.networkAvailable = () => true;
+  const reply = h.deferred();
+  h.queue.push(reply.promise);
+  const run = PendingSync.run();
+  await nextTurn(); assert.deepEqual(methods(), ['POST']);
+  policy.networkAvailable = () => false;
+  reply.resolve({ responseCode: 403, result: '{}' }); await run;
+  assert.equal(cold(client).syncBlocked, true);
+  assert.equal(cold(client).pending.length, 1);
+  policy.networkAvailable = () => true;
+  await PendingSync.run();
+  assert.deepEqual(methods(), ['POST']);
+});
+disconnected('manual retry waiting for transfer cannot reset the budget after disconnect', async policy => {
+  const client = await save('a', s => { stage(s, 'favorite'); s.syncAttempts = 5; });
+  const gate = h.deferred(), before = cold(client);
+  const first = AppService.local.transfer(() => gate.promise);
+  policy.networkAvailable = () => true;
+  await nextTurn();
+  const pending = AppService.flushPending();
+  await nextTurn();
+  policy.networkAvailable = () => false;
+  gate.resolve(); await first;
+  await assert.rejects(pending, /network_failed/);
+  assert.deepEqual(cold(client), before);
+  assert.deepEqual(methods(), []);
+});
 test('frozen timing contract distinguishes OS cadence from replay backoff', () => {
   assert.deepEqual([SyncRetryPolicy.maxAttempts, SyncRetryPolicy.initialDelayMs, SyncRetryPolicy.maxDelayMs], [5,30000,1200000]);
   assert.deepEqual([SyncSchedule.wakeDebounceMs, SyncSchedule.executionBudgetMs, SyncSchedule.continuationDelayMs, SyncSchedule.repeatCycleMs], [500,80000,1000,1200000]);

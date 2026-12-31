@@ -4,6 +4,7 @@ import connection from '@ohos.net.connection';
 import { BusinessError } from '@ohos.base';
 import { AppLock } from './AppLock';
 import { NetworkPreferences } from './NetworkPreferences';
+import { NetworkPolicy } from '../utils/NetworkOptions';
 import { SessionStore } from './SessionStore';
 import { LocalStore } from './LocalStore';
 import { ExperienceStore } from './ExperienceStore';
@@ -173,7 +174,7 @@ export class PendingSync {
     const deadline = Date.now() + SyncSchedule.executionBudgetMs;
     const running = (): boolean => generation === PendingSync.generation && AppLock.permit() && Date.now() < deadline;
     try { await NetworkPreferences.load(context); } catch (e) { /* Retain bounded defaults/last committed policy. */ }
-    if (!running()) { return; }
+    if (!running() || NetworkPolicy.cacheRequired()) { return; }
     let retryAt = Number.MAX_SAFE_INTEGER;
     for (const account of await SessionStore.list()) {
       if (!running()) { break; }
@@ -213,13 +214,13 @@ export class PendingSync {
       let savingRetry = false;
       try {
         await local.transfer(async () => {
-          if (!await allowed()) { return; }
+          if (!await allowed() || NetworkPolicy.cacheRequired()) { return; }
           store.settleLocalEdits();
           const pending = store.snapshot();
           stamp = PendingSync.stamp(pending);
           if (!PendingWork.replayReady(pending)) { return; }
           await client.validateAccount(async (): Promise<void> => {
-            if (!await allowed()) { throw interrupted; }
+            if (!await allowed() || NetworkPolicy.cacheRequired()) { throw interrupted; }
           });
           const failures: ReplayFailure[] = [];
           await PendingSync.replayItems(client, store, allowed, failures);
@@ -237,7 +238,7 @@ export class PendingSync {
           if (!result.syncBlocked && (result.syncAttempts ?? 0) < SyncRetryPolicy.maxAttempts &&
             (result.syncNextAt ?? 0) > Date.now()) { retryAt = Math.min(retryAt, result.syncNextAt!); }
         });
-        if (!await allowed()) { continue; }
+        if (!await allowed() || NetworkPolicy.cacheRequired()) { continue; }
         store.update((next: ExperienceState) => { next.syncAttempts = 0; next.syncNextAt = 0; next.syncBlocked = false; });
         if (PendingWork.replayReady(store.snapshot())) { retryAt = Math.min(retryAt, Date.now() + SyncSchedule.continuationDelayMs); }
       } catch (e) {
@@ -277,7 +278,7 @@ export class PendingSync {
     try {
       await request(async (): Promise<void> => {
         // Version discovery can finish after the user changed this item or resumed playback.
-        if (!await allowed() || !intent.matches(store.snapshot())) { throw superseded; }
+        if (!await allowed() || NetworkPolicy.cacheRequired() || !intent.matches(store.snapshot())) { throw superseded; }
       });
       return true;
     } catch (e) {
@@ -311,7 +312,8 @@ export class PendingSync {
         // Frozen Android sync applies played, favorite, then position. Marking unplayed resets the server position.
         for (const edit of [intent.played, intent.favorite]) {
           if (!edit) { continue; }
-          if (!await allowed()) { return; }
+          // Check connectivity before dispatch only. A completed response still belongs to this intent.
+          if (!await allowed() || NetworkPolicy.cacheRequired()) { return; }
           if (!intent.matches(store.snapshot())) { stale = true; break; }
           const sent = await PendingSync.send(store, intent, allowed, (admit: () => Promise<void>): Promise<void> =>
             edit.field === 'played' ? client.played(edit.id, edit.value, admit) : client.favorite(edit.id, edit.value, admit));
@@ -322,7 +324,7 @@ export class PendingSync {
         if (stale) { continue; }
         const position = intent.position;
         if (position) {
-          if (!await allowed()) { return; }
+          if (!await allowed() || NetworkPolicy.cacheRequired()) { return; }
           if (!intent.matches(store.snapshot())) { continue; }
           const sent = await PendingSync.send(store, intent, allowed, (admit: () => Promise<void>): Promise<void> =>
             client.offlinePosition(position.id, position.ticks, admit));
