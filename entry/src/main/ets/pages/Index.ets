@@ -2465,7 +2465,7 @@ struct Index {
       if (prepared) {
         this.message = text('read_error_unknown');
       } else {
-        const report = new PlaybackPreparationReport(e as Error);
+        const report = new PlaybackPreparationReport(e as Error, AppService.experience?.snapshot().offline);
         this.message = report.summary;
         if (!offline && report.shareable) {
           this.quickRetry = () => {

@@ -17,7 +17,7 @@ export class PlaybackPreparationReport implements ErrorReport {
   readonly content: string;
   readonly shareable: boolean;
 
-  constructor(error: Error) {
+  constructor(error: Error, manualOffline: boolean = false) {
     const code = failureCode(error);
     const local = ['login_required', 'login_expired', 'permission_denied', 'play_not_allowed', 'offline_detail_missing',
       'next_not_downloaded', 'offline_mode_enabled', 'account_switching'].includes(code);
@@ -25,7 +25,12 @@ export class PlaybackPreparationReport implements ErrorReport {
       'html_response'].includes(code);
     this.shareable = !local && !authorizationFailure(error) &&
       !(error instanceof AppFailure && (error.category === 'storage' || error.status === 401 || error.status === 403));
-    this.summary = local || media ? text(code) : readFailureText(new ReadFailure(error), 'read_error_unknown');
+    // The generic offline_mode_enabled message refers to synchronization, not playback.
+    if (code === 'offline_mode_enabled') {
+      this.summary = text(manualOffline ? 'offline_mode' : 'network_failed');
+    } else {
+      this.summary = local || media ? text(code) : readFailureText(new ReadFailure(error), 'read_error_unknown');
+    }
     this.content = this.shareable ? text('read_error_report', text('play'), this.summary) : '';
   }
 }
