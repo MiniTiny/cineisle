@@ -138,7 +138,16 @@ test('a removed prefix with a remaining library page offers more without an empt
  assert.ok(!flat(f.roots).some(n=>n.type==='Text'&&n.args[0]==='app.string.no_items'));
 });
 test('library pagination is branded and passes append=true while busy blocks it',()=>{let append;const f=render('Index',{signedIn:true,ready:true,tab:2,mode:'library',sectionTitle:'My library',items:[],total:10,load:v=>{append=v}});button(f,'load_more').attrs.onClick[0]();assert.equal(append,true);const busy=render('Index',{signedIn:true,tab:2,mode:'library',busy:true,total:10});assert.equal(button(busy,'load_more').attrs.enabled[0],false)});
-test('library content retains its search toggle alongside the combined header',()=>{const f=render('Index',{signedIn:true,ready:true,tab:2,mode:'library',sectionTitle:'Library'});button(f,'search_hint').attrs.onClick[0]();assert.equal(f.view.searchExpanded,true);assert.equal(button(f,'search_hint').attrs.width[0],44)});
+test('library content opens global search without replacing the active library', async () => {
+  const routes = [];
+  const f = render('Index', { signedIn: true, ready: true, tab: 2, mode: 'library', sectionTitle: 'Library',
+    parentId: 'films', router: { pushUrl: async route => { routes.push(route); } } });
+  const search = button(f, 'search_hint');
+  assert.equal(search.attrs.width[0], 44);
+  await search.attrs.onClick[0]();
+  assert.deepEqual(JSON.parse(JSON.stringify(routes)), [{ url: 'pages/Index', params: { searchOnly: true } }]);
+  assert.equal(f.view.searchExpanded, false); assert.equal(f.view.parentId, 'films');
+});
 test('short landscape library cards reduce vertical padding while retaining the full native target',()=>{const f=render('Index',{signedIn:true,ready:true,tab:2,landscape:true,viewportWidth:760,viewportHeight:280,libraries:[{Id:'a',Name:'Library',CollectionType:'movies'}]},2),b=flat(f.roots).find(n=>n.type==='Button'&&n.attrs.accessibilityText?.[0]==='Library'),row=flat(b.children).find(n=>n.type==='Row');assert.ok(row);assert.equal(row.attrs.padding[0].top,8);assert.equal(row.attrs.padding[0].bottom,8);assert.equal(row.attrs.padding[0].left,16);assert.equal(b.attrs.width[0],'100%')});
 test('library directory back returns to More and keeps search/refresh available',()=>{const f=render('Index',{signedIn:true,ready:true,tab:2,libraries:[],load:()=>{}});assert.equal(button(f,'back').attrs.width[0],44);button(f,'search_hint').attrs.onClick[0]();assert.equal(f.view.searchExpanded,true);assert.ok(button(f,'refresh'));button(f,'back').attrs.onClick[0]();assert.equal(f.view.tab,4);assert.equal(f.view.mode,'');assert.equal(f.view.searchExpanded,false);assert.equal(f.settings.tab,4)});
 test('native Back follows library content to directory to More without intercepting other pages or PIN',()=>{const f=render('Index',{signedIn:true,ready:true,tab:2,mode:'library',sectionTitle:'Library',parentId:'a',load:()=>{}});assert.equal(f.view.onBackPress(),true);assert.equal(f.view.tab,2);assert.equal(f.view.mode,'');assert.equal(f.view.parentId,'');assert.equal(f.view.onBackPress(),true);assert.equal(f.view.tab,4);assert.equal(f.view.onBackPress(),false);f.view.tab=2;f.view.locked=true;assert.equal(f.view.onBackPress(),false)});

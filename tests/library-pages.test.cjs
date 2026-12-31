@@ -3,6 +3,56 @@ const assert = require('node:assert/strict');
 const h = require('./feature-regression.test.cjs');
 const { AppService: A } = h.load('service/AppService.ets');
 const tests = [], test = (name, fn) => tests.push([name, fn]);
+for (const type of ['Movie', 'Series', 'BoxSet']) test('library search revalidates the visible page and keeps sort and position for ' + type, async () => {
+  const f = await leaveLibrary('10.10.0', type, 78, -26, true);
+  h.queue.push(h.response(records(slice(60, 60, type), 140)));
+  f.p.onPageShow(); await settlePage(); f.redraw(); f.layout(); f.layout();
+  assert.deepEqual(offsets(), [0, 60, 60]);
+  assert.equal(h.requests[1].url, h.requests[2].url);
+  assert.equal(f.p.mode, 'library'); assert.equal(f.p.parentId, 'lib');
+  assert.equal(f.p.librarySort, 'DateCreated'); assert.equal(f.p.libraryDescending, true);
+  assert.equal(f.p.items.length, 120); assert.deepEqual(f.rects, [73]);
+  assert.equal(f.jumps.length, 1); assert.deepEqual(f.jumps[0].slice(0, 3), [73, false, 'start']);
+  assert.equal(f.jumps[0][3].extraOffset.value, 26);
+  await f.old(); assert.equal(f.routes.length, 1);
+  f.p.onPageHide();
+});
+for (const source of ['offline', 'legacy', 'fallback']) test('library search returns to the visible cached work after reorder: ' + source, async () => {
+  const f = await cachedVisit(source, 'Movie', 18, true);
+  f.catalog(['new', alias, 'tail'], 'Reordered');
+  if (source === 'fallback') h.queue.push({ responseCode: 503, result: '' });
+  await f.back(); f.layout();
+  assert.deepEqual(f.rects, [20]);
+  assert.deepEqual(f.jumps[0].slice(0, 3), [3, false, 'start']);
+  assert.equal(f.jumps[0][3].extraOffset.value, -63);
+  assert.deepEqual(ids(f.p), ['new', alias, 'tail']);
+  f.p.onPageHide();
+});
+test('library search suppresses duplicate pushes, clears failed return state and permits retry', async () => {
+  const gate = h.deferred(), routes = [];
+  const { p, ui, scroll } = onlineGrid(h.activate(), { items: slice(0, 10), total: 10,
+    router: { pushUrl(route) { routes.push(route); return routes.length === 1 ? gate.promise : Promise.resolve(); } } });
+  scroll()(3, 6);
+  const open = button(ui, 'search_hint').attrs.onClick[0];
+  const first = open(); open(); assert.equal(routes.length, 1);
+  gate.reject(Error('route unavailable')); await first;
+  assert.equal(p.browseReturn, undefined); assert.ok(p.message);
+  await open(); assert.equal(routes.length, 2);
+  assert.equal(p.searchExpanded, false); assert.equal(p.parentId, 'lib');
+  p.onPageHide();
+});
+for (const loss of ['hidden', 'locked', 'client', 'library', 'sort', 'visit']) test('library search rejects stale header after ' + loss, async () => {
+  let pushes = 0;
+  const { p, ui } = onlineGrid(h.activate(), { router: { pushUrl: async () => { ++pushes; } } });
+  const open = button(ui, 'search_hint').attrs.onClick[0];
+  if (loss === 'hidden') p.onPageHide();
+  if (loss === 'locked') p.locked = true;
+  if (loss === 'client') h.activate('other');
+  if (loss === 'library') p.parentId = 'changed';
+  if (loss === 'sort') p.libraryDescending = false;
+  if (loss === 'visit') ++p.browseVisit;
+  await open(); assert.equal(pushes, 0); assert.equal(p.searchExpanded, false);
+});
 const movieId = '1a0759abbc3d4aa88113ceee812b5571';
 const alias = '1A0759AB-BC3D-4AA8-8113-CEEE812B5571';
 const row = (id, type = 'Movie') => ({ ...h.film(id), Type: type });
@@ -429,7 +479,7 @@ for (const loss of ['lock', 'visit', 'session', 'refresh']) test('an automatic p
 });
 
 // Exercise the compiled grid, the card navigation callback, page lifecycle and real query adapter.
-async function leaveLibrary(version = '10.10.0', type = 'Movie', selected = 78, y) {
+async function leaveLibrary(version = '10.10.0', type = 'Movie', selected = 78, y, search = false) {
   const layouts = new Set(), rects = [];
   const c = h.activate(), jumps = [], routes = [];
   c.useServerVersion(version);
@@ -451,9 +501,10 @@ async function leaveLibrary(version = '10.10.0', type = 'Movie', selected = 78, 
   await p.load(); await p.load(true); redraw();
   const previous = scroll(), oldStart = start();
   if (selected >= 60) previous(73, 81);
-  const old = p.browseCard(p.items[selected]);
+  const old = search ? button(grid.ui, 'search_hint').attrs.onClick[0] : p.browseCard(p.items[selected]);
   old(); await settlePage(); assert.equal(routes.length, 1);
-  assert.equal(routes[0].params.item.Id, 'work-' + selected);
+  if (search) assert.deepEqual(JSON.parse(JSON.stringify(routes[0])), { url: 'pages/Index', params: { searchOnly: true } });
+  else assert.equal(routes[0].params.item.Id, 'work-' + selected);
   p.onPageHide();
   return { ...grid, c, jumps, routes, previous, old, oldStart, start, layout, layouts, rects };
 }
@@ -594,7 +645,7 @@ test('a confirmed delete while away is excluded even if the library still return
 });
 
 // The compiled grid has two full-width rows in cache mode, for sorting and cache status.
-async function cachedVisit(source = 'offline', type = 'Movie', selected = 18) {
+async function cachedVisit(source = 'offline', type = 'Movie', selected = 18, search = false) {
   const c = h.activate(), jumps = [], rects = [], layouts = new Set(), routes = [];
   const legacy = source === 'legacy', scope = type === 'Movie' ? 'movies' : 'tvshows';
   const catalog = (keys, name = 'Original') => {
@@ -621,8 +672,14 @@ async function cachedVisit(source = 'offline', type = 'Movie', selected = 18) {
   }) });
   await p.load(); redraw();
   assert.equal(p.usingCache, true); assert.equal(p.items[selected]?.Id, movieId);
-  p.browseCard(p.items[selected])(); await settlePage();
-  assert.equal(routes[0].params.item.Id, movieId);
+  if (search) {
+    grid.scroll()(20, 28);
+    await button(ui, 'search_hint').attrs.onClick[0]();
+    assert.equal(routes[0].params.searchOnly, true);
+  } else {
+    p.browseCard(p.items[selected])(); await settlePage();
+    assert.equal(routes[0].params.item.Id, movieId);
+  }
   p.onPageHide();
   async function back() { p.onPageShow(); await settlePage(); }
   function layout() { [...layouts].forEach(fn => fn()); }
