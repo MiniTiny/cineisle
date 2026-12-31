@@ -270,7 +270,10 @@ struct Actor {
     const state = AppService.experience?.snapshot();
     this.usingCachedWorks = NetworkPolicy.cacheAllowed(state?.offline ?? false);
     this.works = []; this.describe(state);
-    if (state?.offline) {
+    // A route label alone cannot establish a cached identity or lift an earlier rejection.
+    const localProfile = this.usingCachedWorks && (this.works.length > 0 || this.profile !== undefined);
+    if (state?.offline || (!recovering && localProfile && NetworkPolicy.cacheRequired())) {
+      this.overview = ''; this.overviewExpanded = false;
       this.detailLoaded = false;
       this.authorizationFailed = false; this.readFailed = false; this.message = ''; this.worksReady = true;
       this.busy = false; this.biographyLoading = false; this.acknowledgeWorks(); return;

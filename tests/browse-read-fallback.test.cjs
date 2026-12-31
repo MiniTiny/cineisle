@@ -70,6 +70,82 @@ for (const [entry, route] of Object.entries(offlineRoutes)) {
   });
 }
 
+for (const [entry, route] of Object.entries(routes)) {
+  test(entry + ' confirmed disconnection reads the catalog without a failed request', async check => {
+    const c = setup(entry), { p, redraw } = browsePage(c, route);
+    NetworkPolicy.networkAvailable = () => false;
+    const before = JSON.stringify(A.snapshot);
+    await p.load();
+    const labels = redraw();
+    check(() => {
+      assert.equal(p.message, ''); assert.equal(p.usingCache, true);
+      assert.equal(p.offline, false); assert.equal(A.experience.snapshot().offline, false);
+      assert.deepEqual(visible(p, entry), [entry === 'root' ? 'lib' : 'local']);
+      assert.equal(labels.filter(text => text === 'app.string.offline_cache').length, 1);
+      assert.equal(p.busy, false); assert.equal(f.requests().length, 0);
+      assert.equal(JSON.stringify(A.snapshot), before);
+    });
+  });
+}
+test('a disconnected embedded search projects pending edits then refreshes online', async check => {
+  setup('search');
+  const p = h.page({ ...routes.search, searchOnly: false, search: 'draft' });
+  A.experience.update(s => { s.pending.push({ id: 'local', revision: 1, field: 'played', value: true }); });
+  NetworkPolicy.networkAvailable = () => false;
+  await p.load();
+  const cached = p.items[0], message = p.message;
+  NetworkPolicy.networkAvailable = () => true;
+  f.provider(() => response(page([movie('fresh')])));
+  await p.load();
+  check(() => {
+    assert.equal(message, ''); assert.equal(cached.UserData.Played, true);
+    assert.equal(A.snapshot.items[0].UserData.Played, false);
+    assert.equal(f.requests().length, 1); assert.equal(f.requests()[0].url.searchParams.get('searchTerm'), 'Harbor');
+    assert.equal(p.usingCache, false); assert.deepEqual(ids(p.items), ['fresh']);
+  });
+});
+test('confirmed disconnection distinguishes an empty search from missing catalog data', async check => {
+  setup('search');
+  NetworkPolicy.networkAvailable = () => false;
+  const p = h.page({ ...routes.search, searchQuery: 'not found' });
+  await p.load();
+  const empty = [p.message, p.usingCache, p.total];
+  A.snapshot.syncedAt = 0;
+  await p.load();
+  check(() => {
+    assert.deepEqual(empty, ['', true, 0]); assert.ok(p.message);
+    assert.equal(p.usingCache, false); assert.equal(f.requests().length, 0);
+  });
+});
+test('disabled automatic cache still attempts the online search', async check => {
+  setup('search'); policy(false);
+  NetworkPolicy.networkAvailable = () => false;
+  f.provider(() => response({}, 503));
+  const p = h.page(routes.search);
+  await p.load();
+  check(() => {
+    assert.equal(f.requests().length, 1); assert.ok(p.message.includes('503'));
+    assert.equal(p.usingCache, false); assert.deepEqual(ids(p.items), []);
+  });
+});
+for (const entry of ['library', 'search']) {
+  test(entry + ' confirmed disconnection during append keeps the online page for retry', async check => {
+    setup(entry);
+    const items = Array.from({ length: 60 }, (_, i) => movie('existing-' + i));
+    const p = h.page({ ...routes[entry], items: items.slice(), total: 61 });
+    NetworkPolicy.networkAvailable = () => false;
+    await p.load(true);
+    const first = [p.usingCache, p.browseAppendFailed, p.total, ids(p.items)];
+    NetworkPolicy.networkAvailable = () => true;
+    f.provider(() => response(page([movie('last')], 61)));
+    await p.load(true);
+    check(() => {
+      assert.deepEqual(first, [false, true, 61, ids(items)]);
+      assert.deepEqual(offsets(), ['60']); assert.deepEqual(ids(p.items), [...ids(items), 'last']);
+    });
+  });
+}
+
 test('online search clears the fallback notice and error but keeps the storage warning', async check => {
   const { p, redraw } = browsePage(setup('search'), routes.search);
   p.cacheMessage = 'Storage warning';
