@@ -726,8 +726,10 @@ export class AppService {
     const record = AppService.playbackFile(item, sourceId);
     if (record) {
       const route = AppService.filePlayback(record, item);
-      if (!offlineOnly && item.Type === 'Episode') {
-        route.onlineEpisodeQueue = true;
+      // An automatic file match keeps the online choices without fetching PlaybackInfo.
+      const onlineMovie = item.Type === 'Movie' && !offlineOnly && !NetworkPolicy.cacheRequired();
+      if (onlineMovie || (!offlineOnly && item.Type === 'Episode')) {
+        if (item.Type === 'Episode') { route.onlineEpisodeQueue = true; }
         route.sources = item.MediaSources ?? [];
       }
       return route;
