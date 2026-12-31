@@ -384,16 +384,36 @@ struct Accounts {
     } finally { this.finishLogin(revision); }
   }
 
+  private stopQuickTimer(): void {
+    if (this.timer >= 0) { clearTimeout(this.timer); this.timer = -1; }
+  }
+
   private schedule(): void {
-    if (this.timer >= 0) { clearTimeout(this.timer); }
+    this.stopQuickTimer();
     const revision = this.loginRevision;
-    this.timer = setTimeout(() => revision === this.loginRevision && this.checkQuick(), QuickConnectLogin.pollIntervalMs);
+    const remaining = this.quick.remainingMs;
+    // Use one timer: a deadline during a request, otherwise the next check or expiry.
+    const deadline = this.busy || remaining <= QuickConnectLogin.pollIntervalMs;
+    const delay = deadline ? remaining : QuickConnectLogin.pollIntervalMs;
+    const timer: number = setTimeout(() => {
+      if (revision !== this.loginRevision || this.timer !== timer) { return; }
+      this.timer = -1;
+      if (!this.quick.remainingMs) {
+        if (this.canLogin()) { this.message = errorText(new Error('quick_connect_expired')); }
+        this.cancelQuick();
+      } else if (deadline) {
+        this.schedule();
+      } else {
+        this.checkQuick();
+      }
+    }, delay);
+    this.timer = timer;
   }
 
   private cancelQuick(): void {
     ++this.loginRevision;
     this.loginRejected = false;
-    if (this.timer >= 0) { clearTimeout(this.timer); this.timer = -1; }
+    this.stopQuickTimer();
     this.quick.cancel();
     this.quickCode = '';
     if (this.loginPending) { this.loginPending = false; this.busy = false; }
@@ -402,20 +422,23 @@ struct Accounts {
   private async checkQuick(visit: number = this.pickerVisit): Promise<void> {
     if (!this.pickerCurrent(visit) || !this.quickCode || this.busy) { return; }
     if (!this.canLogin()) { this.cancelQuick(); return; }
-    if (this.timer >= 0) { clearTimeout(this.timer); this.timer = -1; }
+    // An early tap must not postpone the scheduled read or erase the last error.
+    if (this.timer >= 0 && this.quick.remainingMs && this.quick.throttled) { return; }
     const revision = this.beginLogin();
+    this.schedule();
     const allowed = (): boolean => revision === this.loginRevision && this.canLogin();
     let selected: JellyfinClient | undefined = undefined;
     try {
       const client = await this.quick.poll();
       if (!client || !allowed()) { return; }
+      this.stopQuickTimer();
       this.quickCode = '';
       selected = await AppService.loginQuick(client, allowed);
       await this.openHome(selected, (): boolean => this.loginVisible(revision));
     } catch (e) {
       if (selected ? this.loginVisible(revision) && selected === AppService.client : allowed()) {
         this.message = errorText(e as Error);
-        if (!connectionFailure(e as Error)) { this.cancelQuick(); }
+        if (!this.quick.remainingMs || !connectionFailure(e as Error)) { this.cancelQuick(); }
       }
     } finally { this.finishLogin(revision); }
   }
