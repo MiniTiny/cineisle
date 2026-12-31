@@ -98,6 +98,99 @@ for (const version of ['10.8.13', '10.10.0']) for (const entry of ['batch', 'pro
     });
   });
 }
+const previewRows = () => [
+  { id: 'resume', kind: 'resume', name: '', libraryId: '', items: [media('film')] },
+  { id: 'nextup', kind: 'nextup', name: '', libraryId: '', items: [episode('old')] },
+  ...['a','b'].map(id => ({ id: 'library-' + id, kind: 'latest', name: id, libraryId: id, items: [media('old-' + id)] }))
+];
+for (const phase of ['resume', 'nextup', 'views', 'latest']) {
+  for (const code of [404, 408, 429, 'invalid', 503]) {
+    test('home preview ' + phase + ' after ' + code + ' keeps only eligible cached cards', async check => {
+      client();
+      const saved = previewRows();
+      A.local.saveHome(saved);
+      let recover = false;
+      const id = { views: 'libraries', latest: 'library-a' }[phase] || phase;
+      f.provider((step, url) => {
+        const parent = url.searchParams.get('parentId');
+        if (!recover && step === phase && (step !== 'latest' || parent === 'a')) {
+          return code === 'invalid' ? response({ unexpected: true }) : response({}, code);
+        }
+        if (step === 'views') return response(page([view('a', 'movies'), view('b', 'movies')]));
+        if (step === 'latest') return response([media('live-' + parent)]);
+        return response(page([f.shelfItem(step, 'live-' + step)]));
+      });
+      const p = h.page({ tab: 1 });
+      await p.load();
+      const before = ids(p.homeSections), failures = p.homeFailures.map(row => row.id);
+      const flags = [p.usingCache, ...saved.map(row => p.homeLoader.isCached(row.id))];
+      const disk = A.local.home(), start = f.requests().length;
+      recover = true;
+      p.homeLoader.retry(id); await settle();
+      check(() => {
+        const live = [['resume', 'live-resume'], ['nextup', 'live-nextup'], ['library-a', 'live-a'], ['library-b', 'live-b']];
+        const affected = live.map(([key]) => key === id || (phase === 'views' && key.startsWith('library-')));
+        const keep = code === 503;
+        assert.deepEqual(failures, [id]);
+        assert.deepEqual(before, live.flatMap((row, i) => !affected[i] ? [row] : keep ? [ids(saved)[i]] : []));
+        assert.deepEqual(flags, [keep, ...affected.map(hit => hit && keep)]);
+        assert.deepEqual(disk, saved);
+        assert.deepEqual(f.requests().slice(start).map(r => r.phase), phase === 'views' ? ['views', 'latest', 'latest'] : [phase]);
+        assert.deepEqual(ids(p.homeSections), live);
+        assert.deepEqual(ids(A.local.home()), live);
+        assert.equal(p.usingCache, false); assert.deepEqual(p.homeFailures, []);
+      });
+    });
+  }
+}
+test('views rejection also retires flat legacy previews while an unrelated resume request is pending', async check => {
+  const c = client('10.8.13'), updates = [], gate = h.deferred();
+  const loader = new ProgressiveHome(c, value => updates.push(value));
+  f.provider(phase => phase === 'resume' ? gate.promise : response({}, phase === 'views' ? 410 : 503));
+  const done = loader.start([...previewRows().slice(0, 2),
+    { id: 'cached', kind: 'cached', libraryId: '', name: '', items: [media('legacy')] }]);
+  await settle();
+  const during = updates.at(-1);
+  gate.resolve(response(page([media('live')]))); await done;
+  check(() => {
+    assert.equal(during.busy, true); assert.deepEqual(ids(during.sections), [['resume', 'film'], ['nextup', 'old']]);
+    assert.equal(loader.isCached('cached'), false); assert.equal(loader.isCached('nextup'), true);
+    assert.deepEqual(ids(updates.at(-1).sections), [['resume', 'live'], ['nextup', 'old']]);
+  });
+});
+test('a failed retry can retire the last cached card without removing live siblings', async check => {
+  const c = client(), updates = [], loader = new ProgressiveHome(c, value => updates.push(value));
+  let code = 503;
+  f.provider(phase => phase === 'nextup' ? response({}, code) :
+    response(page(phase === 'resume' ? [media('live')] : [])));
+  await loader.start(previewRows());
+  const first = updates.at(-1);
+  code = 404; loader.retry('nextup'); await settle();
+  const second = updates.at(-1);
+  code = 503; loader.retry('nextup'); await settle();
+  check(() => {
+    assert.equal(first.cached, true); assert.deepEqual(ids(first.sections), [['resume', 'live'], ['nextup', 'old']]);
+    assert.equal(second.cached, false); assert.deepEqual(ids(second.sections), [['resume', 'live']]);
+    assert.deepEqual(ids(updates.at(-1).sections), [['resume', 'live']]);
+  });
+});
+test('disabling automatic cache during a home read revokes all previews on the next publication', async check => {
+  const { NetworkPolicy } = h.load('utils/NetworkOptions.ts'), previous = NetworkPolicy.snapshot();
+  const c = client(), gate = h.deferred(), updates = [];
+  f.provider(phase => phase === 'resume' ? gate.promise : response({}, 503));
+  const loader = new ProgressiveHome(c, value => updates.push(value));
+  const done = loader.start(previewRows());
+  try {
+    await settle();
+    NetworkPolicy.publish({ ...previous, autoCache: false });
+    gate.resolve(response(page([media('live')]))); await done;
+    check(() => {
+      assert.equal(updates[0].cached, true); assert.equal(updates.at(-1).cached, false);
+      assert.deepEqual(ids(updates.at(-1).sections), [['resume', 'live']]);
+      assert.equal(updates.at(-1).failures.length, 2);
+    });
+  } finally { NetworkPolicy.publish(previous); }
+});
 test('saved preview discards unusable cards without rewriting storage and retry retires empty results', async check => {
   client();
   const invalid = episode('broken', { SeasonId: 'bad/path' });
