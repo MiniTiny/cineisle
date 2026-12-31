@@ -370,7 +370,10 @@ for (const target of [42375, 0]) for (const paused of [false, true]) {
       old.seek = ms => old.calls.push(['seek', ms]);
       p.controller.seek(target);
       old.emit('timeUpdate', 17500);
-      assert.equal(p.playbackPosition, 17500);
+      // AVPlayer timeUpdate is only authoritative after seekDone. The handoff
+      // still owns the requested destination, including zero.
+      assert.equal(p.playbackPosition, 17000);
+      assert.equal(p.controller.pendingSeekTarget, target);
       assert.equal(p.controller.snapshot().checkpoint, 17000);
       await select(2);
       assert.equal(p.route.filePath, record.path);
