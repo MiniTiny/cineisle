@@ -307,6 +307,32 @@ test('native caption reappears after a confirmed seek and after leaving external
   assert.notEqual(seen.values[1].revision, seen.values.at(-1).revision);
 });
 
+test('late buffering ticks after a paused seek cannot replace the visible native cue', async () => {
+  const { p, n, at, send, both } = await nativeCaptions();
+  at(1200); send('Before', 1000, 1000);
+  await p.controller.pausePlayback();
+  n.seek = () => {};
+  p.controller.seek(4500);
+  send('After', 4000, 1000);
+  n.completeSeek(4500, 4400);
+  both('After');
+  n.handlers.timeUpdate(1200);
+  both('After');
+  assert.equal(p.playbackPosition, 4400);
+  assert.equal(p.controller.snapshot().checkpoint, 4400);
+});
+test('paused external text stays on the displayed frame until the clock advances', async () => {
+  const p = await page(), n = nativePlayers[0];
+  await serverCue(p, 1500); const window = await pip(p);
+  await p.controller.pausePlayback();
+  n.handlers.timeUpdate(4200);
+  assert.equal(p.subtitle, '你好 & hello\n第二行');
+  assert.equal(textOf(window), p.subtitle);
+  n.emit('timeUpdate', 4200);
+  assert.equal(p.subtitle, 'Second');
+  assert.equal(textOf(window), 'Second');
+});
+
 test('a native cue delivered inside seek survives only at its confirmed landing position', async () => {
   const p = await page(), n = nativePlayers[0];
   await p.controller.selectSubtitle('native:12');

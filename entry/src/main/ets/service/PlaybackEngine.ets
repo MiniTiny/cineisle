@@ -111,15 +111,22 @@ export class NativePlaybackEngine implements PlaybackEngine {
     this.player.on('startRenderFrame', events.frame); this.player.on('error', events.error);
     this.player.on('audioInterrupt', events.interrupt);
   }
+  private readFrameTime(): number | undefined {
+    try {
+      const position = this.currentTime;
+      return position >= 0 ? position : undefined;
+    } catch (e) {
+      // AVPlayer can be between states. Fall back to a valid timeUpdate.
+      return undefined;
+    }
+  }
+
   private confirmSeek(request: number, events: PlaybackEvents): void {
     // AVPlayer echoes the requested time. The current clock can land on a different frame.
     if (this.released || this.seekRequestMs === undefined || request !== this.seekRequestMs) { return; }
     this.seekRequestMs = undefined;
-    let position: number = -1;
-    try { position = this.currentTime; } catch (e) {
-      // The player can be between states. Wait for its next valid time update.
-    }
-    if (Number.isFinite(position) && position >= 0) {
+    const position = this.readFrameTime();
+    if (position !== undefined) {
       events.seek(position);
     } else {
       this.awaitingSeekClock = true;
@@ -127,7 +134,10 @@ export class NativePlaybackEngine implements PlaybackEngine {
   }
 
   private updateTime(position: number, events: PlaybackEvents): void {
-    if (this.released || !this.validTime(position)) { return; }
+    // Until the matching seekDone, timeUpdate can still describe the outgoing frame.
+    if (this.released || this.seekRequestMs !== undefined || !this.validTime(position)) { return; }
+    // Buffering may finish while paused. A queued timestamp can differ from the held frame.
+    if (this.player.state === 'paused') { position = this.readFrameTime() ?? position; }
     if (this.awaitingSeekClock) {
       this.awaitingSeekClock = false;
       events.seek(position);

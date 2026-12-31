@@ -25,6 +25,76 @@ async function rig(run) {
     delete h.systemPlatform.metadataWait; await system.dispose(); Date.now = rawNow;
   }
 }
+for (const paused of [false, true]) {
+  test('outgoing ticks cannot move the timeline before seekDone, paused=' + paused, () => rig(async r => {
+    r.native.emit('timeUpdate', 17000);
+    if (paused) await r.system.pause();
+    await h.settle();
+    const publications = r.session.states.length, times = r.ui.length;
+    r.native.seek = () => {};
+    r.controller.seek(40000);
+    r.advance(1200);
+    r.native.emit('timeUpdate', 17100);
+    r.controller.seek(0);
+    r.native.completeSeek(40000, 39600);
+    r.native.emit('timeUpdate', 39600);
+    await h.settle();
+    assert.equal(r.ui.at(-1), 17000);
+    assert.equal(r.ui.length, times);
+    assert.equal(r.session.states.length, publications);
+    assert.equal(r.controller.snapshot().position, 0);
+    assert.equal(r.controller.snapshot().checkpoint, 17000);
+    r.native.completeSeek(0, 0);
+    await h.settle();
+    assert.equal(r.ui.at(-1), 0);
+    assert.equal(r.controller.snapshot().checkpoint, 0);
+    assert.equal(r.session.states.at(-1).position.elapsedTime, 0);
+  }));
+}
+test('a synchronous tick inside a refused native seek cannot publish the rejected position', () => rig(async r => {
+  r.native.emit('timeUpdate', 9000);
+  r.native.seek = () => { r.native.handlers.timeUpdate(46000); throw Error('refused'); };
+  r.controller.seek(46000);
+  assert.deepEqual(r.errors.splice(0), ['play_error']);
+  assert.equal(r.ui.at(-1), 9000);
+  assert.equal(r.controller.snapshot().position, 9000);
+  r.native.emit('timeUpdate', 9200);
+  assert.equal(r.ui.at(-1), 9200);
+}));
+for (const [actual, stale] of [[0, 47000], [31800, 1200], [9200, 31800]]) {
+  test('paused buffering callback respects the current native frame at ' + actual, () => rig(async r => {
+    r.native.emit('timeUpdate', actual);
+    await r.system.pause();
+    r.advance(1200);
+    // Deliver a queued callback without changing the frame held by AVPlayer.
+    r.native.handlers.timeUpdate(stale);
+    await h.settle();
+    assert.equal(r.ui.at(-1), actual);
+    assert.equal(r.controller.snapshot().checkpoint, actual);
+    assert.equal(r.session.states.at(-1).position.elapsedTime, actual);
+  }));
+}
+for (const invalid of [-1, NaN, Infinity, 6600001, 'throws']) {
+  test('paused valid update survives an unreadable frame clock ' + invalid, () => rig(async r => {
+    await r.system.pause();
+    if (invalid === 'throws') Object.defineProperty(r.native, 'currentTime', { get() { throw Error('unavailable'); } });
+    else r.native.currentTime = invalid;
+    r.native.handlers.timeUpdate(41000);
+    assert.equal(r.ui.at(-1), 41000);
+    assert.equal(r.controller.snapshot().checkpoint, 41000);
+  }));
+}
+test('playing updates at 1.5x do not sample the paused frame clock', () => rig(async r => {
+  assert.equal(r.controller.setSpeed(1.5), true);
+  let reads = 0;
+  Object.defineProperty(r.native, 'currentTime', { get() { reads++; return 8200; }, configurable: true });
+  try {
+    r.native.handlers.timeUpdate(7100);
+    assert.equal(r.controller.snapshot().checkpoint, 7100);
+    assert.equal(reads, 0);
+  } finally { delete r.native.currentTime; }
+}));
+
 test('AVPlayer seekDone identifies the request while currentTime supplies the landing point', () => rig(async r => {
   await r.system.pause();
   r.native.seek = () => {};
