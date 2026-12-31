@@ -1399,11 +1399,7 @@ struct Index {
         const ownsHome = (): boolean => this.current(version, client) && AppLock.permit() &&
           store === AppService.experience && matches(client.session);
         this.homeLoader = new ProgressiveHome(client, (value: HomeUpdate) => {
-          const state = AppService.experience?.snapshot();
-          this.showHome(value.sections.map((section: HomeSection): HomeSection => ({
-            id: section.id, kind: section.kind, name: section.name, libraryId: section.libraryId,
-            collectionType: section.collectionType, items: projectAccountItems(section.items, state)
-          })));
+          this.showHome(value.sections);
           this.homeFailures = value.failures; this.busy = value.busy; this.usingCache = value.cached;
           if (value.error) {
             this.homeError = value.error.message;
@@ -1412,9 +1408,10 @@ struct Index {
             if (this.homeError === 'login_expired') { this.reauthenticateHome(version, client); }
           } else if (!value.localChange && !value.busy && !value.cached && !value.failures.length) {
             try { AppService.local?.saveHome(this.homeSections); } catch (e) { this.cacheMessage = errorText(e as Error); }
+            const state = store?.snapshot();
             if (ownsHome() && state && !state.offline) { client.registerVideoPlayback(); }
           }
-        }, ownsHome);
+        }, ownsHome, (): ExperienceState | undefined => store?.snapshot());
         await this.homeLoader.start(preview);
       }
     } catch (e) {

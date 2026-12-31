@@ -3,8 +3,8 @@ import { ClientRead, JellyfinClient } from './JellyfinClient';
 import { mediaReadConnectionFailure, ReadFailure } from '../utils/Failures';
 import { MediaIdentity } from '../utils/MediaIdentity';
 import { NetworkPolicy } from '../utils/NetworkOptions';
-import { authorizationFailure } from '../utils/Experience';
-import { homeShelfItems, supportsHomeLibrary } from './HomeFeed';
+import { authorizationFailure, ExperienceState } from '../utils/Experience';
+import { homeShelfItems, projectHomeItems, supportsHomeLibrary } from './HomeFeed';
 import { HomeFeedRequests, NextUpRequests } from '../utils/FeedRequests';
 
 export interface HomeFailure { id: string; name: string; message: string; reason?: ReadFailure; attempt?: number }
@@ -29,12 +29,15 @@ export class ProgressiveHome {
   private client: JellyfinClient;
   private publish: (value: HomeUpdate) => void;
   private owns: () => boolean;
+  private account?: () => ExperienceState | undefined;
   private reads: Set<ClientRead> = new Set<ClientRead>();
 
-  constructor(client: JellyfinClient, publish: (value: HomeUpdate) => void, owns: () => boolean = () => true) {
+  constructor(client: JellyfinClient, publish: (value: HomeUpdate) => void, owns: () => boolean = () => true,
+    account?: () => ExperienceState | undefined) {
     this.client = client;
     this.publish = publish;
     this.owns = owns;
+    this.account = account;
   }
 
   private current(): boolean {
@@ -97,7 +100,24 @@ export class ProgressiveHome {
     if (this.cachedIds.size && !NetworkPolicy.cacheAllowed()) {
       this.cachedIds.forEach((id: string) => this.discardPreview(id));
     }
-    const update: HomeUpdate = { sections: this.requests.map((r: HomeRequest) => this.sections.get(r.id)).filter((s: HomeSection | undefined) => !!s) as HomeSection[],
+    const state = this.account?.();
+    const sections: HomeSection[] = [];
+    for (const request of this.requests) {
+      const section = this.sections.get(request.id);
+      if (!section) { continue; }
+      const items = projectHomeItems(section.kind, section.items, state);
+      // Acknowledgement between responses must not let a later shelf restore stale progress.
+      // A fresh response for this section replaces it in run().
+      if (!items.length) {
+        this.sections.delete(request.id);
+        this.cachedIds.delete(request.id);
+        continue;
+      }
+      section.items = items;
+      sections.push({ id: section.id, kind: section.kind, name: section.name, libraryId: section.libraryId,
+        collectionType: section.collectionType, items: items });
+    }
+    const update: HomeUpdate = { sections: sections,
       failures: Array.from(this.errors.values()), busy: this.pending.size > 0, cached: this.cachedIds.size > 0 };
     if (localChange) { update.localChange = true; }
     this.publish(update);

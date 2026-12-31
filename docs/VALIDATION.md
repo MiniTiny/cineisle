@@ -575,6 +575,8 @@ node tests/search-sections-ui.test.cjs
 
 ## 在线首页的继续观看
 
+运行 `node tests/cached-home-page.test.cjs`，让在线分区返回旧的续播和下一集记录。对照本机归零、正进度、已看、仅收藏、不同 UUID 写法和没有本机记录的卡片。交错分区响应与回传确认，核对当前进度、空分区、整页保存和刷新后的内容。重试期间更新播放位置，从播放器返回后检查旧快捷播放失效，保留的按钮进入正确作品。
+
 运行 `node tests/cached-home-page.test.cjs`。让首页四个请求位占满，同时发起独立条目请求。离开后检查首页释放请求、队列停止，条目仍能返回。冷启动取消时检查版本协商仍可复用。覆盖切换离线、重复锁屏和解锁、单区重试、鉴权失败以及同对象会话更新。模拟器上延迟首轮分区，切到更多再返回首页，确认新结果可见且旧结果不会覆盖。
 
 运行 `node tests/home-contract.test.cjs` 和 `node tests/openapi-regression.test.cjs`。核对 Jellyfin 10.8 与 10.10 冷、热启动请求的用户范围、`limit=6`、两个 `includeItemTypes` 值 Movie 和 Episode，以及未传 `mediaTypes`。混排普通视频、音乐视频和超过六条电影或单集，首次返回 503，重试后检查前六条合格内容的顺序和播放位置。
