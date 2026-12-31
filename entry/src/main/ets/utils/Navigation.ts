@@ -95,7 +95,40 @@ function collectionBookmark(value?: CollectionBookmark): CollectionBookmark | un
     width: value.width, height: value.height, scale: value.scale, offset: value.offset };
 }
 
+// Online detail pages can descend through a season or go straight to Next Up.
+// Retain only identities and positions. Re-read the parent's children before following a step.
+export interface SeriesStep {
+  parent: string;
+  id: string;
+  kind: string;
+  shelf?: string;
+  scroll?: number;
+  card?: number;
+  width: number;
+  height: number;
+  scale: number;
+}
+
+function seriesSteps(value?: SeriesStep[]): SeriesStep[] | undefined {
+  if (!Array.isArray(value) || !value.length || value.length > 2) { return undefined; }
+  const steps: SeriesStep[] = [];
+  for (const step of value) {
+    if (!step || typeof step.parent !== 'string' || !step.parent || typeof step.id !== 'string' || !step.id ||
+      step.parent === step.id || !['Season', 'Episode', 'NextUp', 'Shelf'].includes(step.kind) ||
+      (step.shelf !== undefined && (step.kind !== 'NextUp' || typeof step.shelf !== 'string' || !step.shelf)) ||
+      (step.card !== undefined && !Number.isFinite(step.card)) ||
+      (step.scroll !== undefined && (!Number.isFinite(step.scroll) || step.scroll < 0)) ||
+      ![step.width, step.height, step.scale].every((n: number) => Number.isFinite(n) && n > 0)) { return undefined; }
+    if (steps.length && (steps[0].kind !== 'Season' || step.kind !== 'Episode' ||
+      steps[0].id !== step.parent || steps[0].parent === step.id)) { return undefined; }
+    steps.push({ parent: step.parent, id: step.id, kind: step.kind, shelf: step.shelf, scroll: detailOffset(step.scroll),
+      card: step.card, width: step.width, height: step.height, scale: step.scale });
+  }
+  return steps;
+}
+
 export interface DetailNavigation {
+  series?: SeriesStep[];
   collection?: CollectionBookmark;
   actor?: ActorBookmark;
   steps?: PersonalStep[];
@@ -114,7 +147,9 @@ export function detailNavigation(value?: DetailNavigation): DetailNavigation | u
   if (value.actor !== undefined && (!actor || value.origin !== MainTab.Actors)) { return undefined; }
   const collection = collectionBookmark(value.collection);
   if (value.collection !== undefined && (!collection || actor || steps || value.origin === MainTab.Actors)) { return undefined; }
-  return { origin: value.origin, visit: value.visit, offset: detailOffset(value.offset), steps: steps,
+  const series = seriesSteps(value.series);
+  if (value.series !== undefined && !series) { return undefined; }
+  return { origin: value.origin, visit: value.visit, offset: detailOffset(value.offset), steps: steps, series: series,
     actor: actor, collection: collection };
 }
 
@@ -123,6 +158,7 @@ function detailOffset(offset?: number): number | undefined {
 }
 
 export interface PersonalRoute {
+  series?: SeriesStep[];
   steps?: PersonalStep[];
   offset?: number;
   origin: number;
@@ -131,6 +167,7 @@ export interface PersonalRoute {
 }
 
 export interface PersonalReturn {
+  series?: SeriesStep[];
   collection?: CollectionBookmark;
   actor?: ActorBookmark;
   steps?: PersonalStep[];
@@ -152,7 +189,7 @@ export function personalRoute(params?: Object): PersonalRoute | undefined {
   if (!route || (route.origin !== MainTab.Home && route.origin !== MainTab.More) ||
     !Number.isSafeInteger(route.visit) || route.visit < 1) { return undefined; }
   return { origin: route.origin, visit: route.visit, anchor: listAnchor(route.anchor),
-    steps: personalSteps(route.steps), offset: detailOffset(route.offset) };
+    steps: personalSteps(route.steps), series: seriesSteps(route.series), offset: detailOffset(route.offset) };
 }
 
 export function personalReturn(params: Object, visit: number, offline: boolean): PersonalReturn | undefined {
@@ -160,7 +197,7 @@ export function personalReturn(params: Object, visit: number, offline: boolean):
   if (!result || result.visit !== visit || !persistedTabs.includes(result.target) ||
     (offline && result.target === MainTab.Discover)) { return undefined; }
   return { visit: visit, target: result.target, anchor: listAnchor(result.anchor),
-    collection: collectionBookmark(result.collection),
+    collection: collectionBookmark(result.collection), series: seriesSteps(result.series),
     steps: personalSteps(result.steps), offset: detailOffset(result.offset), actor: actorBookmark(result.actor) };
 }
 

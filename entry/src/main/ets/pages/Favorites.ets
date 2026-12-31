@@ -739,11 +739,11 @@ struct Favorites {
       this.pendingQuery || this.gridPosition !== saved || !saved.current()) { return false; }
     const item = this.visibleItems.find((value: MediaItem) => this.favoriteKey(value) === key);
     if (!item) { return false; }
-    this.open(item, saved.readingOffset);
+    this.open(item, saved.readingOffset, true);
     return true;
   }
 
-  private async open(item: MediaItem, offset?: number): Promise<void> {
+  private async open(item: MediaItem, offset?: number, restoring: boolean = false): Promise<void> {
     if (this.searchOpening) { return; }
     const revision = this.revision;
     const visit = this.searchRevision;
@@ -754,7 +754,8 @@ struct Favorites {
         const position = this.gridPosition ?? this.rememberGrid();
         const anchor: ListAnchor = { ids: position?.ids ?? [], filter: this.appliedFilter, offset: position?.offset };
         const step: PersonalStep = { key: this.favoriteKey(item), folder: false, anchor: anchor };
-        const navigation: DetailNavigation = { origin: page.origin, visit: page.visit, steps: [step], offset: offset };
+        const navigation: DetailNavigation = { origin: page.origin, visit: page.visit, steps: [step], offset: offset,
+          series: restoring ? page.series : undefined };
         await router.pushUrl({ url: AppRoutes.detail, params: { item: item, navigation: navigation } });
       } else {
         await router.pushUrl({ url: AppRoutes.detail, params: { item: item } });

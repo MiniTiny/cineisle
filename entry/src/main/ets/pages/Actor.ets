@@ -461,7 +461,7 @@ struct Actor {
         const actor: ActorBookmark = { tag: parent.tag, unwatched: parent.unwatched, expanded: parent.expanded,
           firstId: parent.firstId, offset: parent.offset, workId: current.Id, workType: current.Type };
         const navigation: DetailNavigation = { origin: MainTab.Actors, visit: route.visit,
-          actor: actor, offset: saved ? route.offset : undefined };
+          actor: actor, offset: saved ? route.offset : undefined, series: saved ? route.series : undefined };
         this.leaving = true;
         await router.pushUrl({ url: AppRoutes.detail, params: { item: current, navigation: navigation } });
       } else {
