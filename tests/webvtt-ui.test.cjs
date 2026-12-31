@@ -110,14 +110,41 @@ test('missing native metrics fail explicitly and a new selection revision permit
     assert.equal(f.view.issue, false); assert.ok(f.view.picture);
   } finally { f.view.aboutToDisappear(); }
 });
+// Media3 SubtitlePainter expands only the window, in addition to the text layout padding.
+for (const [settings, font, textLeft, textWidth, left, width] of [
+  ['size:50%', 40, 77, 165, 72, 175],
+  ['position:0%,start size:50%', 40, 0, 165, 0, 170],
+  ['position:100%,end size:50%', 40, 155, 165, 150, 170],
+  ['size:50%', 20, 78, 163, 75, 169],
+  ['size:100%', 40, 0, 320, 0, 320]
+]) {
+  test('window padding leaves final layout unchanged ' + settings + ' at ' + font, async () => {
+    const style = new CaptionRenderStyle(); style.system = true; style.window = '#55000000';
+    const f = view({ canvasWidth: 320, canvasHeight: 180, fontSize: font, captionStyle: style,
+      cue: cue(settings, '<c.a>A</c>', '::cue(.a) {font-size:16px; background-color:blue;}') });
+    try {
+      await settle();
+      assert.equal(f.requests.at(-1).runs[0].size, 16);
+      assert.equal(f.requests.at(-1).runs[0].background, 0xFF0000FF);
+      assert.equal(f.view.box.left, textLeft); assert.equal(f.view.picture.layoutWidth, textWidth);
+      assert.equal(f.view.windowBox?.left, left); assert.equal(f.view.windowBox.width, width);
+      assert.equal(f.view.windowBox.top, f.view.box.top);
+      f.view.canvasWidth = 0; f.view.schedule(); assert.equal(f.view.windowBox, undefined);
+    } finally { f.view.aboutToDisappear(); }
+  });
+}
 test('positioned output uses pixels for native pictures and window color only inside the cue', () => {
   const style = new CaptionRenderStyle(); style.window = '#55000000';
   const f = render('WebVttCaption', { cue: cue(), captionStyle: style, canvasWidth: 320, canvasHeight: 180,
-    picture: { ...measured(100), bitmap: {} }, box: { left: 50, top: 60, width: 100 } });
+    picture: { ...measured(100), bitmap: {} }, box: { left: 50, top: 60, width: 100 }, windowBox: { left: 45, top: 60, width: 110 } });
   const nodes = flat(f.roots), image = nodes.find(n => n.type === 'Image');
   assert.equal(image.attrs.width[0], '104px');
   assert.deepEqual(JSON.parse(JSON.stringify(nodes.find(n => n.type === 'Stack' && n.attrs.position).attrs.position[0])), { x: 50, y: 60 });
-  assert.equal(nodes.filter(n => n.attrs.backgroundColor?.[0] === '#55000000').length, 1);
+  const windows = nodes.filter(n => n.attrs.backgroundColor?.[0] === '#55000000');
+  assert.equal(windows.length, 1);
+  assert.equal(windows[0].attrs.width[0], '110px'); assert.equal(windows[0].attrs.height[0], '54px');
+  assert.equal(windows[0].attrs.position[0].x, 45); assert.equal(windows[0].attrs.position[0].y, 60);
+  assert.ok(nodes.indexOf(windows[0]) < nodes.indexOf(image));
   assert.equal(nodes.find(n => n.attrs.id?.[0] === '').attrs.backgroundColor, undefined);
 });
 function mainCaption(props = {}, scale = 1) {

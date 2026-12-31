@@ -1,7 +1,7 @@
 import * as native from 'libcineisle_ass.so';
 import { PositionedSubtitle, SubtitleRun } from '../utils/InlineSubtitle';
 import { WebVttLayout } from '../utils/WebVttLayout';
-import { WebVttBox, webVttAvailableWidth, webVttAlignment, webVttBox, webVttRenderRuns } from '../utils/WebVttPosition';
+import { WebVttBox, webVttAvailableWidth, webVttAlignment, webVttBox, webVttWindowBox, webVttRenderRuns } from '../utils/WebVttPosition';
 import { CaptionRenderStyle } from '../utils/CaptionStyle';
 import { CaptionRasterizer, CaptionPicture, captionRequest, captionArgb } from '../utils/CaptionRasterizer';
 import { SubtitleMetrics } from '../utils/SubtitleMetrics';
@@ -28,6 +28,7 @@ export struct WebVttCaption {
   @StorageLink('cineIsleFontScale') @Watch('schedule') fontScale: number = 1;
   @State picture: CaptionPicture | undefined = undefined;
   @State box: WebVttBox | undefined = undefined;
+  @State windowBox: WebVttBox | undefined = undefined;
   @State issue: boolean = false;
   private visible: boolean = false;
   private desiredKey: string = '';
@@ -72,7 +73,7 @@ export struct WebVttCaption {
     } catch (e) { this.job = undefined; this.desiredKey = ''; this.raster.clear(); this.issue = true; }
   }
   private accept(picture: CaptionPicture | undefined): void {
-    this.picture = undefined; this.box = undefined;
+    this.picture = undefined; this.box = undefined; this.windowBox = undefined;
     if (!picture) { return; }
     const job = this.job;
     if (!job || !this.visible) { this.discard(picture); return; }
@@ -90,6 +91,7 @@ export struct WebVttCaption {
           this.raster?.request(request); return;
         }
       }
+      this.windowBox = webVttWindowBox(job.box, job.width, job.fontPx);
       this.box = job.box; this.picture = picture;
     } catch (e) { this.discard(picture); this.issue = true; }
   }
@@ -102,6 +104,12 @@ export struct WebVttCaption {
       if (this.issue) {
         Text(text('subtitle_failed')).fontColor(this.captionStyle.foreground).fontSize(this.fontSize)
       } else if (this.picture && this.box) {
+        if (this.windowBox && (captionArgb(this.captionStyle.window) >>> 24) !== 0) {
+          Column() {}
+            .width(`${this.windowBox.width}px`).height(`${this.picture.layoutHeight}px`)
+            .position({ x: this.getUIContext().px2vp(this.windowBox.left), y: this.getUIContext().px2vp(this.windowBox.top) })
+            .backgroundColor(this.captionStyle.window)
+        }
         Stack({ alignContent: Alignment.TopStart }) {
           Image(this.picture?.bitmap).id(`${this.identifier}-image`).objectFit(ImageFit.Fill)
             .width(`${this.picture?.width ?? 0}px`).height(`${this.picture?.height ?? 0}px`)
@@ -109,7 +117,6 @@ export struct WebVttCaption {
             .accessibilityLevel('no').hitTestBehavior(HitTestMode.None)
         }.width(`${this.picture?.layoutWidth ?? 0}px`).height(`${this.picture?.layoutHeight ?? 0}px`)
           .position({ x: this.getUIContext().px2vp(this.box?.left ?? 0), y: this.getUIContext().px2vp(this.box?.top ?? 0) })
-          .backgroundColor(this.captionStyle.window)
       }
     }.id(this.identifier).width(this.canvasWidth).height(this.canvasHeight)
       .accessibilityText(this.issue ? text('subtitle_failed') : this.cue.text)
