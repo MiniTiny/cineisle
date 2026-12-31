@@ -991,6 +991,10 @@ node tests/ass-ui.test.cjs
 
 原生专项使用逐文件匹配的隔离应用、实际Player/AVPlayer与合成SRT，检查中英文、重音字符、标点、字面标签及分行；进入真正缩小的PiP后再核对，退出及冷重启离线仍可显示。字幕字体/颜色/大小继续跟随已有纯文本样式路径，不把本项表述为完整HTML富文本或ASS渲染。SDK、夹具、模拟器、实体设备及真实Jellyfin分别记证。
 
+## 系统字幕的文字背景与窗口
+
+运行 `node tests/plain-subtitle-ui.test.cjs`、`node tests/srt-css-ui.test.cjs`、`node tests/srt-position-ui.test.cjs`、`node tests/caption-rasterizer.test.cjs` 和 `node tests/system-captions-ui.test.cjs`。在灰色画面上显示长短不同的两行对白，设蓝色文字背景、透明窗口。检查短行两端仍可看到画面，切换半透明背景并开启轮廓后底色仅合成一次。用红色和透明的作者背景检查颜色优先级。单独切换窗口色，核对文字外的区域。暂停时在主窗与画中画切换透明和可见背景，确认原句更新、清屏、恢复与窗口重建。关闭系统样式后检查原默认底色。
+
 ## 系统字幕边缘的窗口密度
 
 运行 `node tests/caption-rasterizer.test.cjs`、`node tests/plain-subtitle-ui.test.cjs` 和 `node tests/system-captions-ui.test.cjs`。检查主窗口、预览与画中画重建时的阴影参数。密度 2.25 时，投影半径和两个方向的偏移应为 5 像素，凸起和凹陷的两层偏移分别为 −2.5 和 2.5 像素，改变字号不重复换算。

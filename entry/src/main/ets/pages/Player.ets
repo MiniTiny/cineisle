@@ -28,7 +28,7 @@ import { PlayerOptionRules, PlayerOptions, playerOptions } from '../utils/Player
 import { PlaybackController, PlaybackStatus } from '../service/PlaybackController';
 import { PlaybackSurface } from '../service/PlaybackSurface';
 import { SystemCaptions } from '../service/SystemCaptions';
-import { CaptionRenderStyle, captionRenderStyle } from '../utils/CaptionStyle';
+import { CaptionRenderStyle, captionRenderStyle, needsCaptionRaster } from '../utils/CaptionStyle';
 import { captionShadows } from '../utils/CaptionUI';
 import { EMPTY_SUBTITLE_RUNS, SubtitleContent, SubtitleRun, EMPTY_POSITIONED_SUBTITLES, PositionedSubtitle } from '../utils/InlineSubtitle';
 import { EMPTY_SUBTITLE_PARAGRAPHS, SubtitleParagraphSpan } from '../utils/SubtitleParagraph';
@@ -1968,7 +1968,7 @@ struct Player {
   @Builder
   private plainSubtitle() {
     Column() {
-      if (this.subtitleRuns.length || this.captionStyle.edge === 'uniform') {
+      if (this.subtitleRuns.length || needsCaptionRaster(this.captionStyle)) {
         RichCaption({ runs: this.subtitleRuns.length ? this.subtitleRuns : [new SubtitleRun(this.subtitle)],
           paragraphs: this.subtitleParagraphs, captionStyle: this.captionStyle, fontSize: 20 * (this.captionStyle.system ? this.captionStyle.scale : 1),
           identifier: 'playbackTextSubtitle', revision: this.subtitleRevision }).width('100%')

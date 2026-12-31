@@ -7,7 +7,7 @@ import { PinGate } from '../components/PinGate';
 import router from '@ohos.router';
 import { AppLock } from '../service/AppLock';
 import { SystemCaptions } from '../service/SystemCaptions';
-import { CaptionConfig, CaptionFamilyChoice, CaptionEdgeChoice, CAPTION_FAMILY_CHOICES, CAPTION_EDGE_CHOICES, CaptionSnapshot, CaptionRenderStyle, CAPTION_FAMILIES, CAPTION_EDGES, copyCaptionConfig, captionPreset, captionRenderStyle, validCaptionConfig, sameCaptionConfig } from '../utils/CaptionStyle';
+import { CaptionConfig, CaptionFamilyChoice, CaptionEdgeChoice, CAPTION_FAMILY_CHOICES, CAPTION_EDGE_CHOICES, CaptionSnapshot, CaptionRenderStyle, CAPTION_FAMILIES, CAPTION_EDGES, copyCaptionConfig, captionPreset, captionRenderStyle, validCaptionConfig, sameCaptionConfig, needsCaptionRaster } from '../utils/CaptionStyle';
 import { NativeCaption } from '../components/NativeCaption';
 import { SubtitleRun } from '../utils/InlineSubtitle';
 import { captionShadows } from '../utils/CaptionUI';
@@ -111,7 +111,7 @@ struct CaptionSettings {
               Text(this.state.available ? (this.state.config.enabled ? $r('app.string.caption_active') : $r('app.string.caption_default')) : text(this.state.issue)).fontColor(this.palette.muted).fontSize(12).width('100%')
               Column() {
                 Column() {
-                  if (this.preview.edge === 'uniform') {
+                  if (needsCaptionRaster(this.preview)) {
                     NativeCaption({ runs: [new SubtitleRun(text('caption_preview_text'))], captionStyle: this.preview,
                       fontSize: 20 * this.preview.scale, identifier: 'systemCaptionPreview' })
                   } else {

@@ -1,7 +1,7 @@
 import { NodeController, BuilderNode, FrameNode } from '@ohos.arkui.node';
 import { UIContext } from '@ohos.arkui.UIContext';
 import { SystemCaptions } from '../service/SystemCaptions';
-import { CaptionRenderStyle, captionRenderStyle } from '../utils/CaptionStyle';
+import { CaptionRenderStyle, captionRenderStyle, needsCaptionRaster } from '../utils/CaptionStyle';
 import { captionShadows } from '../utils/CaptionUI';
 import { StyledSubtitleFrame, StyledSubtitleBounds, styledSubtitleBounds } from '../utils/StyledSubtitle';
 import { EMPTY_SUBTITLE_RUNS, SubtitleRun, EMPTY_POSITIONED_SUBTITLES, PositionedSubtitle } from '../utils/InlineSubtitle';
@@ -101,7 +101,7 @@ export class PiPSubtitleController extends NodeController {
     const params = new PiPSubtitleParams(this.value, size, lines, this.bottom, this.style);
     params.shadows = captionShadows(this.style.edge, context);
     params.revision = this.revision; params.positioned = this.positioned;
-    params.runs = this.style.edge === 'uniform' && this.value && !this.runs.length ?
+    params.runs = needsCaptionRaster(this.style) && this.value && !this.runs.length ?
       [new SubtitleRun(this.value)] : this.runs;
     // All cues of a WebVTT track share one viewport, including numbered and auto lines.
     // Recompute from the window on each update, never from the last inset dimensions.
