@@ -717,6 +717,8 @@ node tests/poster-cache-ui.test.cjs
 
 运行 `node tests/episode-contract.test.cjs`。用两版客户端核对按季播放每一页的季 ID、短页偏移、虚拟集过滤和最终播放项。让全剧查询失败时仍能从所选季开播，服务端忽略季筛选时不得改播其他季。核对全剧首播、上一集和下一集仍可跨季。真机连接多季媒体库复核按季播放及跨季切换。
 
+运行 `node tests/cached-series-next-up.test.cjs`。让单集目录第一页返回 503，分别核对实时 NextUp 指定的版本与进度、空 NextUp 从头播放以及所选季的首集。拒绝跨季、虚拟集、禁播、文件失效和分页中断后的回退。在模拟器确认本地画面，恢复连接后核对下一集在线取流。
+
 运行 `node tests/series-resume-queue.test.cjs`。核对从剧集详情续播时的起点和季、短分页偏移、虚拟集、空源及已下载版本。分别验证跟随服务器、开启与关闭连播，确认新权限、续播位置及本机待回传进度生效。真机接入 Jellyfin 复核服务端起点分页、缺集跳转与实际解码。
 
 运行 `node tests/episode-contract.test.cjs`。准备跨页的虚拟单集、空源单集和可播放单集，检查从头播放、上一集和下一集只为选中目标请求媒体源。核对所有候选均不可用时结束队列，空源但已下载时命中本机文件。省略媒体源、明确禁播、异常字段、跨页重复和错误剧集要分别验证。用 `node tests/contract-fault-probes.cjs episode` 检查保护分支能否捕获故意注入的错误。真实 Jellyfin 的占位单集返回值和设备片尾切集需要单独验收。

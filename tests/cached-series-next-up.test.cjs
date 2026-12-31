@@ -318,5 +318,86 @@ test('transport timeout without an HTTP response can recover the scoped candidat
   check(() => { assert.ok(detail.warning); assert.equal(detail.nextUp.Id, 'e3'); assert.equal(route.item.Id, 'e3');
     assert.equal(route.offline, true); assert.deepEqual(requests(), ['show', 'Seasons']); });
 });
+function outage(next = [], status = 503) {
+  f.provider(url => {
+    if (url.pathname.endsWith('/NextUp')) return response(page(next));
+    assert.ok(url.pathname.endsWith('/Episodes'));
+    return response({}, status);
+  });
+}
+for (const version of ['10.8.13', '10.10.0']) {
+  test(version + ' live NextUp survives first page failure with its own local version and position', async check => {
+    catalog(initial(), false, version); local(ep(3)); local(ep(4));
+    const chosen = local(ep(4), 'cut');
+    outage([ep(4, { UserData: { PlaybackPositionTicks: 123 } })]);
+    const route = await A.detailPlayback(show, 'cut'), restart = await A.detailPlayback(show, 'cut', false, true);
+    check(() => {
+      assert.equal(route.item.Id, 'e4'); assert.equal(route.filePath, chosen.path);
+      assert.equal(route.offline, true); assert.equal(route.onlineEpisodeQueue, true);
+      assert.equal(route.item.UserData.PlaybackPositionTicks, 123); assert.equal(restart.item.UserData.PlaybackPositionTicks, 0);
+      assert.deepEqual(requests(), ['NextUp', 'Episodes', 'NextUp', 'Episodes']);
+    });
+  });
+  test(version + ' empty live NextUp starts at the beginning even with a cached recommendation', async check => {
+    catalog(initial(), false, version); local(ep(3)); const first = local(ep(1)); outage();
+    const route = await A.detailPlayback(show);
+    check(() => { assert.equal(route.filePath, first.path); assert.deepEqual(requests(), ['NextUp', 'Episodes']); });
+  });
+  test(version + ' season starts with its own first file without a prior sync', async check => {
+    catalog([], false, version); A.snapshot.syncedAt = 0;
+    local(ep(1, { SeasonId: 'other' })); local(ep(3)); const first = local(ep(2)); outage();
+    const route = await A.detailPlayback(season);
+    check(() => {
+      assert.equal(route.filePath, first.path); assert.equal(route.onlineEpisodeQueue, true);
+      assert.deepEqual(requests(), ['Episodes']); assert.equal(f.requests()[0].url.searchParams.get('seasonId'), season.Id);
+    });
+  });
+}
+for (const status of [401, 403, 404, 408, 429]) test('episode HTTP ' + status + ' cannot start a local route', async check => {
+  catalog(initial(), false); local(ep(1)); outage([], status);
+  const result = await observed(A.detailPlayback(season));
+  check(() => {
+    if (status === 401 || status === 403) assert.equal(result.error?.message, status === 401 ? 'login_expired' : 'permission_denied');
+    else assert.equal(result.error?.status, status);
+    assert.deepEqual(requests(), ['Episodes']);
+  });
+});
+for (const reason of ['disabled', 'missing file', 'wrong source', 'later file', 'moved season', 'foreign file',
+  'virtual live', 'virtual cache', 'partial page', 'manual offline', 'expired visit']) {
+  test('first page fallback refuses ' + reason, async check => {
+    const rows = initial();
+    if (reason === 'moved season') rows[3].SeasonId = 'other';
+    if (reason === 'virtual cache') rows[3].MissingEpisode = true;
+    catalog(rows, false); local(ep(3));
+    const record = local(ep(4, reason === 'foreign file' ? { SeriesId: 'other' } : {}));
+    if (reason === 'missing file') fs.unlinkSync(record.path);
+    if (reason === 'disabled') NetworkPolicy.publish({ ...new NetworkOptions(), autoCache: false });
+    let active = true, calls = 0;
+    f.provider(url => {
+      if (url.pathname.endsWith('/NextUp')) return response(page(reason === 'later file' ? [] :
+        [ep(4, reason === 'virtual live' ? { LocationType: 'Virtual' } : {})]));
+      assert.ok(url.pathname.endsWith('/Episodes')); calls++;
+      if (reason === 'partial page' && calls === 1) return response(page([ep(4)], 2));
+      if (reason === 'manual offline') A.experience.update(s => { s.offline = true; });
+      if (reason === 'expired visit') active = false;
+      return response({}, 503);
+    });
+    const result = await observed(A.detailPlayback(show, reason === 'wrong source' ? 'cut' : '', false, false, '',
+      { current: () => active }));
+    check(() => {
+      assert.ok(result.error); assert.equal(calls, reason === 'partial page' ? 2 : 1);
+      if (reason !== 'manual offline' && reason !== 'expired visit') assert.equal(result.error.status, 503);
+    });
+  });
+}
+for (const denied of ['parent', 'cache', 'file', 'live']) test('catalog outage respects denial on ' + denied, async check => {
+  const rows = initial();
+  if (denied === 'cache') rows[3].PlayAccess = 'None';
+  catalog(rows, false, '10.10.0', denied === 'parent' ? { ...show, PlayAccess: 'None' } : show);
+  local(ep(4, denied === 'file' ? { PlayAccess: 'None' } : {}));
+  outage([ep(4, denied === 'live' ? { PlayAccess: 'None' } : {})]);
+  const result = await observed(A.detailPlayback(show));
+  check(() => { assert.equal(result.error?.message, 'play_not_allowed'); });
+});
 if (require.main === module) f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
 module.exports = tests;
