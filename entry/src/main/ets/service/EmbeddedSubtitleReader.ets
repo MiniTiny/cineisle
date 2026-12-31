@@ -3,7 +3,7 @@ import subtitles, { NativeSubtitleSample } from 'libcineisle_ass.so';
 import { prepareSubtitleCues, subripCue, subtitleContentAt } from '../utils/Playback';
 import { SubtitleContent } from '../utils/InlineSubtitle';
 
-interface PausedRead {
+interface EmbeddedRead {
   fd: number;
   index: number;
   position: number;
@@ -12,12 +12,12 @@ interface PausedRead {
 }
 
 // One local demux operation at a time. Pending requests do not own an open descriptor.
-export class PausedSubtitleReader {
+export class EmbeddedSubtitleReader {
   private static readonly maxSampleBytes: number = 64 * 1024;
-  private pending?: PausedRead;
+  private pending?: EmbeddedRead;
   private busy: boolean = false;
 
-  read(request: PausedRead): void {
+  read(request: EmbeddedRead): void {
     this.pending = request;
     if (!this.busy) { this.drain(); }
   }
@@ -48,7 +48,7 @@ export class PausedSubtitleReader {
   private decode(sample: NativeSubtitleSample, position: number): SubtitleContent | undefined {
     if (!Number.isFinite(sample.startMs) || !Number.isFinite(sample.endMs) || sample.startMs < 0 ||
       sample.startMs > position || sample.endMs <= position || !(sample.bytes instanceof ArrayBuffer) ||
-      !sample.bytes.byteLength || sample.bytes.byteLength > PausedSubtitleReader.maxSampleBytes) { return undefined; }
+      !sample.bytes.byteLength || sample.bytes.byteLength > EmbeddedSubtitleReader.maxSampleBytes) { return undefined; }
     try {
       const text = new util.TextDecoder('utf-8', { fatal: true }).decodeToString(new Uint8Array(sample.bytes));
       if (text.includes('\u0000')) { return undefined; }
