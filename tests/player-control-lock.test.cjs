@@ -66,6 +66,85 @@ for (const immersive of [true, false]) {
     assert.equal(f.view.controlsVisible, true);
   });
 }
+for (const [immersive, controlsLocked] of [[true, false], [true, true], [false, true]]) {
+  test('pause keeps controls until a tap and permits restoring them ' + [immersive, controlsLocked], () => {
+    const f = player({ immersive, controlsLocked, state: 'paused' });
+    f.view.showControls();
+    assert.equal(f.view.controlsVisible, true);
+    assert.equal(f.scheduled.length, 0);
+    f.tap();
+    assert.equal(f.view.controlsVisible, false);
+    const stale = button(f, controlsLocked ? 'controls_unlock' : 'controls_lock');
+    stale.attrs.onClick[0]();
+    assert.equal(f.view.controlsLocked, controlsLocked);
+    f.tap();
+    assert.equal(f.view.controlsVisible, true);
+    assert.equal(f.view.controlsLocked, controlsLocked);
+    assert.equal(f.scheduled.length, 0);
+    assert.deepEqual(f.actions, []);
+    if (controlsLocked) {
+      f.tap();
+      assert.equal(f.view.onBackPress(), true);
+      assert.ok(f.view.controlsVisible && f.view.controlsLocked);
+    }
+  });
+}
+test('a playing timer cannot consume a manual pause reveal and resume starts a fresh timeout', () => {
+  const f = player({ controlsLocked: false });
+  f.view.showControls();
+  f.view.state = 'paused';
+  f.view.showControls();
+  f.tap();
+  assert.equal(f.view.controlsVisible, false);
+  f.tap();
+  f.scheduled[0].fn();
+  assert.ok(f.view.controlsVisible);
+  assert.equal(f.scheduled.length, 1);
+  f.view.state = 'playing';
+  f.view.showControls();
+  assert.equal(f.scheduled[1].delay, 3000);
+  f.scheduled[1].fn();
+  assert.equal(f.view.controlsVisible, false);
+  assert.deepEqual(f.actions, []);
+});
+test('paused taps do not dismiss embedded controls, a modal, a drag or a playback notice', () => {
+  const f = player({ controlsLocked: false, state: 'paused' });
+  for (const [key, value] of Object.entries({ immersive: false, busy: true, settingsBusy: true,
+    options: true, picker: { kind: 'speed' }, sliderPreview: 0, message: 'error', reportMessage: 'not saved',
+    systemVolumeIssue: true, locked: true, visible: false, pipActive: true, state: 'completed' })) {
+    const before = f.view[key];
+    f.view[key] = value;
+    f.tap();
+    assert.equal(f.view.controlsVisible, true, key);
+    f.view[key] = before;
+  }
+  assert.equal(f.scheduled.length, 0);
+  assert.deepEqual(f.actions, []);
+});
+test('paused fullscreen notices appear once above the timeline on a short display', () => {
+  const f = player({ controlsLocked: false, state: 'paused', reportMessage: 'not saved' }, 2);
+  const notices = f.nodes.filter(n => n.type === 'Text' && n.args[0] === 'not saved');
+  const slider = f.nodes.find(n => n.type === 'Slider');
+  assert.equal(notices.length, 1);
+  assert.ok(slider && f.nodes.indexOf(notices[0]) < f.nodes.indexOf(slider));
+  assert.ok(button(f, 'controls_lock'));
+});
+test('a late checkpoint failure reveals paused controls without starting the video', () => {
+  const f = player({ state: 'paused', controlsLocked: false, reportCurrent: () => true });
+  const route = f.view.route;
+  route.offline = true;
+  f.view.controller.snapshot = () => ({ route, state: 'paused', checkpoint: 10000 });
+  let writes = 0;
+  f.AppService.recordOfflinePosition = () => { ++writes; throw new Error('full'); };
+  f.tap();
+  assert.equal(f.view.controlsVisible, false);
+  f.view.saveOffline();
+  assert.equal(writes, 1);
+  assert.ok(f.view.reportMessage);
+  assert.ok(f.view.controlsVisible);
+  assert.equal(f.scheduled.length, 0);
+  assert.deepEqual(f.actions, []);
+});
 test('cancelled timers cannot hide a newer unlock surface or restored playback controls', () => {
   const f = player();
   f.view.showControls();
