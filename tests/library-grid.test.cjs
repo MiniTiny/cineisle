@@ -53,7 +53,7 @@ function compile(method, call, home = false, detail = false) {
     ts.isVariableStatement(node) && node.declarationList.declarations.some(d =>
       d.name.getText(source) === 'searchGridTopPadding')).getText(source) : '';
   const historyMethods = call === 'this.searchPanel()' ?
-    ['searchExpanded', 'searchScroller', 'showSearchHistory', 'editSearch', 'searchFormCurrent', 'searchMoreAction', 'searchHistoryAction', 'searchHistoryAccess', 'searchAllowed', 'searchRead', 'canSubmitSearch', 'clearSearchHistory', 'refreshSearchHistory', 'performSearch']
+    ['searchExpanded', 'searchScroller', 'showSearchHistory', 'editSearch', 'searchFormCurrent', 'searchMoreAction', 'searchHistoryAction', 'searchHistoryAccess', 'searchAllowed', 'searchRead', 'searchOptionsAvailable', 'canSubmitSearch', 'clearSearchHistory', 'refreshSearchHistory', 'performSearch']
       .map(name => page.members.find(n => n.name?.getText(source) === name).getText(source)).join('\n') : '';
   const state = detail ? "@State children: MediaItem[] = [];\n@State childrenRevision: number = 0;\n@State item: MediaItem = { Id: 'show', Type: 'Series' };" : home ?
     page.members.filter(n => ['homeSections', 'homeSource', 'homeSectionsChanged', 'homeFailures', 'usingCache', 'busy', 'generation',

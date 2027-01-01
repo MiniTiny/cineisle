@@ -81,6 +81,11 @@ function load(relative) {
       const end = source.indexOf('\n  private actorAction(', start);
       assert.ok(start > boundary && end > start, 'Expected the Index actor navigation methods');
       page += source.slice(start, end);
+      // changeSearchType also uses the availability check defined beside the search actions.
+      const options = source.indexOf('\n  private searchOptionsAvailable(');
+      const submit = source.indexOf('\n  private canSubmitSearch(', options);
+      assert.ok(options > boundary && submit > options, 'Expected the Index search options method');
+      page += source.slice(options, submit);
     }
     source = (page + '\n}').replace(/@Entry\s+@Component\s+struct (\w+)/, 'export class $1').replace(/@State\s+/g, '').replace(/@StorageLink\([^)]*\)\s+/g, '').replace(/@Watch\([^)]*\)\s*/g, '');
   }

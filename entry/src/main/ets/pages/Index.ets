@@ -594,7 +594,7 @@ struct Index {
   }
 
   private async changeSearchType(index: number): Promise<void> {
-    if (this.busy || this.locked || !this.signedIn || !Number.isInteger(index) || index < 0 || index >= searchTypes.length || this.searchType === searchTypes[index]) { return; }
+    if (!this.searchOptionsAvailable() || this.locked || !this.signedIn || !Number.isInteger(index) || index < 0 || index >= searchTypes.length || this.searchType === searchTypes[index]) { return; }
     this.searchType = searchTypes[index];
     if (this.mode === 'search') { await this.load(); }
   }
@@ -917,7 +917,10 @@ struct Index {
     return this.pageActionCurrent(version, client) && this.tab === MainTab.Home && !this.mode && !this.searchExpanded;
   }
   private browseContext(): string {
-    return JSON.stringify([this.tab, this.mode, this.parentId, this.collectionType, this.personId, this.searchQuery || this.search, this.searchType, this.librarySort, this.libraryDescending]);
+    // An unsubmitted term and type are independent of the directory behind the editor.
+    const directory = this.tab === MainTab.Library && !this.mode;
+    return JSON.stringify([this.tab, this.mode, this.parentId, this.collectionType, this.personId,
+      directory ? '' : this.searchQuery || this.search, directory ? '' : this.searchType, this.librarySort, this.libraryDescending]);
   }
   private browseAction(version: number, client: JellyfinClient): () => boolean {
     if (this.recommendationFeed()) {
@@ -2490,7 +2493,7 @@ struct Index {
               }, (revision: number) => String(revision))
             }
             if (this.searchHistoryError) { Text(this.searchHistoryError).fontSize(12).fontColor(this.palette.danger).width('100%') }
-            BrandChoice({ label: $r('app.string.search_type'), icon: $r('app.media.nav_library_active'), available: !this.busy,
+            BrandChoice({ label: $r('app.string.search_type'), icon: $r('app.media.nav_library_active'), available: this.searchOptionsAvailable(),
               choices: searchTypeChoices.map((choice: BrowseChoice): SelectOption => ({ value: text(choice.caption) })),
               selected: Math.max(0, searchTypes.indexOf(this.searchType)),
               onSelect: (index: number) => { if (this.searchFormCurrent(visit)) { this.changeSearchType(index); } } })
@@ -2518,7 +2521,7 @@ struct Index {
             BrandHeading({ label: $r('app.string.search_history'), icon: $r('app.media.menu_sync') })
             Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
               ForEach(this.recentSearches, (value: string) => {
-                Column() { BrandButton({ label: value, icon: $r('app.media.nav_search_muted'), compact: true, available: !this.busy, onSelect: this.searchHistoryAction(value) }) }
+                Column() { BrandButton({ label: value, icon: $r('app.media.nav_search_muted'), compact: true, available: this.searchOptionsAvailable(), onSelect: this.searchHistoryAction(value) }) }
                   .width(this.viewportWidth < 400 || this.fontScale > 1 ? '100%' : '48%').margin({ bottom: 8 })
               }, (value: string) => String(this.searchRevision) + '-' + String(this.historyRevision) + '-' + value)
             }.width('100%')
@@ -3156,7 +3159,7 @@ struct Index {
   private searchHistoryAction(value?: string): () => void {
     const current = this.searchHistoryAccess();
     return () => {
-      if (this.busy || !current()) { return; }
+      if (!this.searchOptionsAvailable() || !current()) { return; }
       if (this.mode === 'search' && (this.browseError || this.libraryReport)) { return; }
       if (value === undefined) { this.clearSearchHistory(); return; }
       if (!this.recentSearches.includes(value)) { return; }
@@ -3177,9 +3180,17 @@ struct Index {
       }
     } catch (e) { if (allowed()) { this.searchHistoryError = errorText(e as Error); } }
   }
+  private searchOptionsAvailable(): boolean {
+    if (!this.busy) { return true; }
+    if (this.searchOnly || !this.searchExpanded || this.mode || this.parentId || this.personId) { return false; }
+    // Only the underlying read may be interrupted. An explicit submit lets load() cancel it.
+    if (this.tab === MainTab.Home) { return this.homeLoader?.hasPendingReads() === true; }
+    if (this.tab === MainTab.Library) { return this.libraryRead?.current() === true; }
+    return this.recommendationFeed() && this.recommendationRead?.current() === true;
+  }
   private canSubmitSearch(): boolean {
     const term = this.search.trim();
-    return !!term && (!this.busy || (this.searchRead !== undefined && term !== this.searchQuery));
+    return !!term && (this.searchOptionsAvailable() || (this.searchRead !== undefined && term !== this.searchQuery));
   }
   private performSearch(): void {
     if (!this.canSubmitSearch() || !this.searchAllowed()) { return; }

@@ -44,6 +44,10 @@ export class ProgressiveHome {
     this.store = store;
   }
 
+  hasPendingReads(): boolean {
+    return this.alive && this.pending.size > 0 && this.owns();
+  }
+
   private current(): boolean {
     if (this.alive && !this.owns()) { this.cancel(); }
     return this.alive;
