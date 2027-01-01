@@ -98,6 +98,7 @@ struct Detail {
   @State loaded: boolean = false;
   @State authorizationFailed: boolean = false;
   @State usingCache: boolean = false;
+  @State private dismissedCacheVisit: number = -1;
   @State deleted: boolean = false;
   @State private deletePermissionStale: boolean = false;
   @State selectedEpisodes: string[] = [];
@@ -1734,6 +1735,17 @@ struct Detail {
     }.width('100%').height(this.artworkHeight())
   }
 
+  private dismissCacheAction(visit: number): () => void {
+    const client = this.pageClient;
+    const id = this.item.Id;
+    return () => {
+      if (visit === this.readVisit && client === this.pageClient && this.item.Id === id &&
+        this.usingCache && !this.deleted && this.canAct()) {
+        this.dismissedCacheVisit = visit;
+      }
+    };
+  }
+
   @Builder
   private detailContent() {
         Column({ space: 18 }) {
@@ -1754,7 +1766,11 @@ struct Detail {
               Text(detailMetadata(this.item, this.sourceId, episodePremiereDate(this.item)).summary).fontColor(this.palette.muted).fontSize(14).width('100%')
             }
           }.width('100%').alignItems(HorizontalAlign.Start)
-          if (this.usingCache) { Text($r('app.string.offline_cache')).fontColor(this.palette.warm).fontSize(13).width('100%') }
+          if (this.usingCache && this.dismissedCacheVisit !== this.readVisit) {
+            ForEach([this.readVisit], (visit: number) => {
+              BrandState({ label: $r('app.string.offline_cache'), onDismiss: this.dismissCacheAction(visit) })
+            }, (visit: number) => String(visit))
+          }
           if (this.message) { Text(this.message).fontColor(this.palette.danger).fontSize(13).width('100%') }
           if (this.playReport && !this.busy) {
             ForEach([this.playReport], (report: PlaybackPreparationReport) => {

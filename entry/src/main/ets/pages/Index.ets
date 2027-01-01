@@ -270,6 +270,7 @@ struct Index {
   @State catalogRepairing: boolean = false;
   @State cacheMessage: string = '';
   @State usingCache: boolean = false;
+  @State private dismissedCacheVisit: number = -1;
   @State librarySort: string = 'SortName';
   @State libraryDescending: boolean = false;
   @State @Watch('homeSectionsChanged') private generation: number = 0;
@@ -1514,14 +1515,14 @@ struct Index {
     const current = (): boolean => this.signedIn && store === AppService.experience &&
       this.pageActionCurrent(this.generation, client) && matches(client.session);
     if (tab === MainTab.Library) {
-      const index = this.browseFirst - (this.directoryStatusVisible() ? 1 : 0);
+      const index = this.browseFirst - (this.browseStatusVisible() ? 1 : 0);
       const id = this.directoryTarget || this.libraries[index]?.Id;
       const anchor = id && !this.directoryTarget ? this.browseAnchor(this.directoryScroller, this.browseFirst) : undefined;
       this.tabPositions.set(tab, { current: current, restore: () => {
         if (!id || this.browseError || this.libraryReport) { return; }
         const row = this.libraries.findIndex((item: MediaItem) => MediaIdentity.same(item.Id, id));
         if (row < 0) { return; }
-        const cell = row + (this.directoryStatusVisible() ? 1 : 0);
+        const cell = row + (this.browseStatusVisible() ? 1 : 0);
         this.browseFirst = cell;
         if (anchor) { this.restoreAnchor(this.directoryScroller, cell, anchor); }
         else { this.directoryScroller.scrollToIndex(cell, false, ScrollAlign.START); }
@@ -1812,7 +1813,7 @@ struct Index {
   }
 
   private gridStatusVisible(): boolean {
-    return (this.busy || !!this.message || !!this.cacheMessage || this.usingCache) &&
+    return this.browseStatusVisible() &&
       !(this.mode === 'library' && this.items.length < this.total);
   }
 
@@ -1885,7 +1886,7 @@ struct Index {
 
   private homeRow(index: number): number {
     // The menu is a single row even when it also contains retry actions.
-    const status = this.busy || this.message || this.cacheMessage || this.usingCache;
+    const status = this.browseStatusVisible();
     return index + 1 + (status ? 1 : 0) + (this.offline ? 1 : 0) + (this.quickReport ? 1 : 0);
   }
 
@@ -2423,12 +2424,33 @@ struct Index {
     return count === 0 && !this.busy && (!this.message || this.usingCache);
   }
 
+  private cacheNoticeVisible(): boolean {
+    return this.usingCache && this.dismissedCacheVisit !== this.browseVisit;
+  }
+
+  private dismissCacheAction(visit: number): () => void {
+    const client = this.sessionClient;
+    return () => {
+      if (client && visit === this.browseVisit && this.cacheNoticeVisible() &&
+        this.pageActionCurrent(this.generation, client)) {
+        this.dismissedCacheVisit = visit;
+      }
+    };
+  }
+
+  @Builder
+  private cacheNotice() {
+    ForEach([this.browseVisit], (visit: number) => {
+      BrandState({ label: $r('app.string.offline_cache'), onDismiss: this.dismissCacheAction(visit) })
+    }, (visit: number) => String(visit))
+  }
+
   @Builder
   private statusPanel() {
     Column({ space: 8 }) {
       if (this.busy) { BrandState({ label: $r('app.string.loading'), loading: true }) }
       if (this.message) { Text(this.message).fontSize(13).fontColor(this.palette.danger).width('100%') }
-      if (this.usingCache) { Text($r('app.string.offline_cache')).fontSize(12).fontColor(this.palette.muted).width('100%') }
+      if (this.cacheNoticeVisible()) { this.cacheNotice() }
       if (this.cacheMessage) { Text(this.cacheMessage).fontSize(13).fontColor(this.palette.warm).width('100%') }
     }.width('100%')
   }
@@ -2518,7 +2540,7 @@ struct Index {
             }, (version: number) => String(version) + '-' + String(this.searchRevision))
             if (this.searchShareFailed) { Text($r('app.string.share_open_failed')).fontSize(12).fontColor(this.palette.danger).width('100%') }
           }
-          if (this.usingCache) { Text($r('app.string.offline_cache')).fontSize(12).fontColor(this.palette.muted).width('100%') }
+          if (this.cacheNoticeVisible()) { this.cacheNotice() }
           if (this.cacheMessage) { Text(this.cacheMessage).fontSize(12).fontColor(this.palette.warm).width('100%') }
         }.width('100%').padding(16).borderRadius(20).backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.raised))
       }.columnStart(0).columnEnd(UiLayout.columns(this.viewportWidth, this.fontScale).split(' ').length - 1)
@@ -2667,7 +2689,7 @@ struct Index {
       if (this.mode && this.items.length < this.total) {
         GridItem() {
           Column({ space: 8 }) {
-            if (this.mode === 'library' && (this.busy || this.message || this.cacheMessage || this.usingCache)) {
+            if (this.mode === 'library' && this.browseStatusVisible()) {
               this.statusPanel()
             }
             ForEach([this.generation], (version: number) => {
@@ -2705,8 +2727,8 @@ struct Index {
       .width(16).height(16).flexShrink(0).accessibilityLevel('no')
   }
 
-  private directoryStatusVisible(): boolean {
-    return this.busy || !!this.message || !!this.cacheMessage || this.usingCache;
+  private browseStatusVisible(): boolean {
+    return this.busy || !!this.message || !!this.cacheMessage || this.cacheNoticeVisible();
   }
 
   private directoryScroll(visit: number): (first: number, last: number) => void {
@@ -2722,7 +2744,7 @@ struct Index {
       this.directoryTarget = '';
       if (index < 0) { return; }
       // A full-width status row occupies one grid item, independent of the column count.
-      const cell = index + (this.directoryStatusVisible() ? 1 : 0);
+      const cell = index + (this.browseStatusVisible() ? 1 : 0);
       if (cell < first || cell > last) { this.directoryScroller.scrollToIndex(cell, false, ScrollAlign.START); }
     };
   }
@@ -2730,7 +2752,7 @@ struct Index {
   @Builder
   libraryPanel() {
     Grid(this.directoryScroller) {
-      if (this.directoryStatusVisible()) {
+      if (this.browseStatusVisible()) {
         GridItem() { this.statusPanel() }
           .columnStart(0).columnEnd(UiLayout.libraryColumns(this.viewportWidth, this.viewportHeight, this.fontScale).split(' ').length - 1)
       }
@@ -3403,7 +3425,7 @@ struct Index {
   @Builder
   downloadsPanel() {
     List({ space: 12 }) {
-      if (this.busy || this.message || this.cacheMessage || this.usingCache) { ListItem() { this.statusPanel() } }
+      if (this.browseStatusVisible()) { ListItem() { this.statusPanel() } }
       ForEach(this.downloads, (record: DownloadRecord) => {
         ListItem() {
           Column({ space: 10 }) {
@@ -3556,7 +3578,7 @@ struct Index {
   @Builder
   homePanel() {
     List({ space: 24, scroller: this.homeScroller }) {
-      if (this.busy || this.message || this.cacheMessage || this.usingCache) {
+      if (this.browseStatusVisible()) {
         ListItem() { this.statusPanel() }.padding({ left: 20, right: 20 })
       }
       if (this.offline) {
