@@ -82,7 +82,11 @@ test('offline sorting uses mapped metadata, puts unknown values last, and keeps 
     if (field !== 'SortName') assert.equal(values.at(-1).Id, 'missing');
   }
   assert.deepEqual(ids(cachedItems(snap, 'search', '', '', '', 'CommunityRating', true)), ['b', 'missing', 'a']);
-  assert.equal(browseParams('search', 'q', '', '', 'CommunityRating', true).find(p => p.key === 'SortBy').value, 'SortName');
+  const search = browseParams('search', 'q', '', '', 'CommunityRating', true);
+  assert.equal(search.some(p => p.key === 'SortBy' || p.key === 'SortOrder'), false);
+  const favorites = browseParams('favorites', '', '', '', 'CommunityRating', true);
+  assert.equal(favorites.find(p => p.key === 'SortBy').value, 'SortName');
+  assert.equal(favorites.find(p => p.key === 'SortOrder').value, 'Ascending');
 });
 test('old experience JSON migrates without losing data while invalid new preferences are rejected', () => {
   const old = new ExperienceState(); delete old.librarySort; delete old.libraryDescending; delete old.autoNextMode;

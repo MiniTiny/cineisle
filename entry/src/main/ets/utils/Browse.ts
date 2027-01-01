@@ -198,10 +198,14 @@ export function browseParams(mode: string, search: string, parentId: string, per
   const library = mode === 'library' || mode === 'offline-library';
   const types = library ? libraryItemTypes(collectionType) :
     mode === 'search' || mode === 'favorites' ? searchItemTypes(mode === 'search' ? searchType : '') : ['Movie', 'Series'];
-  const params: QueryParam[] = [{ key: 'IncludeItemTypes', value: types.join(',') },
-    { key: 'SortBy', value: library && librarySortFields.includes(sort) ? sort : 'SortName' },
-    { key: 'SortOrder', value: library && descending ? 'Descending' : 'Ascending' }];
-  if (mode === 'search') { params.push({ key: 'SearchTerm', value: search.trim() }); }
+  const params: QueryParam[] = [{ key: 'IncludeItemTypes', value: types.join(',') }];
+  if (mode === 'search') {
+    // Let Jellyfin rank the matches before it slices each page.
+    params.push({ key: 'SearchTerm', value: search.trim() });
+  } else {
+    params.push({ key: 'SortBy', value: library && librarySortFields.includes(sort) ? sort : 'SortName' },
+      { key: 'SortOrder', value: library && descending ? 'Descending' : 'Ascending' });
+  }
   if (mode === 'favorites') { params.push({ key: 'Filters', value: 'IsFavorite' }); }
   if (parentId) { params.push({ key: 'ParentId', value: parentId }); }
   if (personId) { params.push({ key: 'PersonIds', value: personId }); }

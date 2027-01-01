@@ -59,8 +59,8 @@ for (const mode of ['library', 'search']) for (const status of [401, 403]) test(
     assert.equal(initial.query.startIndex, '0'); assert.equal(initial.query.limit, '60');
     assert.deepEqual(initial.types, ['Movie']);
     assert.deepEqual(after[0].url.searchParams.getAll('includeItemTypes'), initial.types);
-    assert.equal(initial.query.sortBy, mode === 'library' ? 'DateCreated' : 'SortName');
-    assert.equal(initial.query.sortOrder, mode === 'library' ? 'Descending' : 'Ascending');
+    assert.equal(initial.query.sortBy, mode === 'library' ? 'DateCreated' : undefined);
+    assert.equal(initial.query.sortOrder, mode === 'library' ? 'Descending' : undefined);
     assert.equal(initial.query.parentId, mode === 'library' ? 'movies' : undefined);
     assert.equal(initial.query.searchTerm, mode === 'search' ? 'Northern' : undefined);
     assert.equal(r.p.browseError, ''); assert.equal(r.p.message, ''); assert.equal(r.p.busy, false);
