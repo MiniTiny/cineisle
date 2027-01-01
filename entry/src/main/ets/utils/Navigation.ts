@@ -216,6 +216,40 @@ export interface PersonalRoute {
   anchor?: ListAnchor;
 }
 
+export interface FavoriteSelection {
+  filter: string;
+  ids: string[];
+}
+
+// A large selection belongs to the live tab, outside the serialized router parameters.
+// Only the next matching Favorites page can claim the handoff from its parent.
+export class FavoriteTabVisit {
+  private static readonly pending: WeakMap<Object, FavoriteTabVisit> = new WeakMap();
+  private owner: Object;
+  private route: PersonalRoute;
+  private current: () => boolean;
+  selection?: FavoriteSelection;
+
+  constructor(owner: Object, route: PersonalRoute, current: () => boolean, selection?: FavoriteSelection) {
+    this.owner = owner;
+    this.route = route;
+    this.current = current;
+    this.selection = selection;
+    FavoriteTabVisit.pending.set(owner, this);
+  }
+
+  static claim(owner: Object, route: PersonalRoute): FavoriteTabVisit | undefined {
+    const tab = FavoriteTabVisit.pending.get(owner);
+    if (!tab || tab.route.visit !== route.visit || tab.route.origin !== route.origin) { return undefined; }
+    tab.release();
+    return tab.current() ? tab : undefined;
+  }
+
+  release(): void {
+    if (FavoriteTabVisit.pending.get(this.owner) === this) { FavoriteTabVisit.pending.delete(this.owner); }
+  }
+}
+
 export interface PersonalReturn {
   cast?: CastStep[];
   series?: SeriesStep[];

@@ -6,6 +6,89 @@ const button=(f,key)=>sdkButton(f,key)||flat(f.roots).find(n=>n.type==='Button'&
 
 const tests=[],test=(name,fn)=>tests.push([name,fn]);
 const items=[{Id:'a',Name:'Island',Type:'Movie',Genres:['Drama'],UserData:{IsFavorite:true,Played:false}},{Id:'b',Name:'Tides',Type:'Series',Genres:['Crime'],UserData:{IsFavorite:true,Played:true}}];
+// Use distinct SDK page instances and JSON router parameters, as on a tab round trip.
+function favoriteTabs(origin = 1) {
+  const h = require('./feature-regression.test.cjs');
+  const { AppService: A } = h.load('service/AppService.ets');
+  const { AppLock } = h.load('service/AppLock.ets');
+  h.reset(); h.activate('tab');
+  A.experience.update(s => { s.offline = true; });
+  A.snapshot = h.snapshot(structuredClone(items));
+  let params, result;
+  const copy = route => JSON.parse(JSON.stringify(route.params));
+  const props = { appService: A, appLock: AppLock, locked: false, timerPlatform: { setTimeout, clearTimeout } };
+  const root = render('Index', { ...props, ready: true, signedIn: true, tab: origin, load() {},
+    router: { pushUrl: async route => { params = copy(route); }, getParams: () => result } }).view;
+  function enter() {
+    const page = render('Favorites', { ...props,
+      router: { getParams: () => params, back: route => { result = route && copy(route); } } }).view;
+    page.aboutToAppear(); page.onPageShow();
+    return page;
+  }
+  function leave(page, target) {
+    result = undefined;
+    page.tabAction()(target);
+    page.onPageHide(); page.aboutToDisappear();
+    assert.ok(result); assert.equal(result.target, target);
+    return root.returnFromPersonal();
+  }
+  root.openPersonal('pages/Favorites');
+  return { A, h, root, enter, leave, data: () => JSON.stringify([params, result]) };
+}
+for (const origin of [1, 4]) test('favorite management survives tab return from ' + origin, () => {
+  const t = favoriteTabs(origin), p = t.enter();
+  assert.equal(p.visibleItems.length, 2);
+  p.hold(p.visibleItems[0]); p.selectVisible();
+  assert.equal(p.selected.length, 2);
+  assert.equal(t.leave(p, origin === 1 ? 4 : 1), true);
+  t.A.snapshot = t.h.snapshot([items[1], { ...items[0], Id: 'other' }]);
+  t.root.switchTab(origin);
+  const next = t.enter();
+  assert.equal(next.selection, true); assert.deepEqual(Array.from(next.selected), ['b']);
+  assert.equal(next.undoItems.length, 0);
+  assert.equal(t.leave(next, origin), false);
+  t.root.openPersonal('pages/Favorites');
+  const fresh = t.enter();
+  assert.equal(fresh.selection, false); assert.equal(fresh.selected.length, 0);
+});
+test('two favorite tabs keep independent selections and empty management', () => {
+  const t = favoriteTabs(), first = t.enter();
+  first.setSelection(true);
+  assert.ok(t.leave(first, 4)); t.root.openPersonal('pages/Favorites');
+  const second = t.enter(); assert.equal(second.selection, false); second.hold(second.visibleItems[1]);
+  assert.ok(t.leave(second, 1));
+  const home = t.enter(); assert.equal(home.selection, true); assert.equal(home.selected.length, 0);
+  assert.ok(t.leave(home, 4)); assert.deepEqual(Array.from(t.enter().selected), ['b']);
+});
+for (const reason of ['filter', 'editing', 'authorization', 'pin', 'account']) {
+  test('favorite tab discards selection on ' + reason, () => {
+    const t = favoriteTabs(), p = t.enter();
+    p.hold(p.visibleItems[0]);
+    if (reason === 'editing') p.editing = true;
+    if (reason === 'authorization') p.authorizationFailed = true;
+    assert.ok(t.leave(p, 4));
+    if (reason === 'filter') t.A.experience.update(s => { s.favoriteQuery = 'Island'; });
+    if (reason === 'pin') t.root.clearTabPositions();
+    if (reason === 'account') t.A.client.session.token = 'changed';
+    t.root.switchTab(1);
+    if (reason === 'pin' || reason === 'account') assert.equal(t.root.personalPage, undefined);
+    else {
+      const next = t.enter(); assert.equal(next.selected.length, 0); assert.equal(next.selection, false);
+    }
+  });
+}
+test('large favorite selections stay out of route payloads and resolve current UUID spellings', async () => {
+  const t = favoriteTabs(), uuid = 'aabbccdd-0011-2233-4455-66778899aabb';
+  const rows = Array.from({ length: 512 }, (_, i) => ({ ...items[0], Id: i ? 'large-' + i : uuid }));
+  t.A.snapshot = t.h.snapshot(rows);
+  const p = t.enter(); await p.refresh(); p.setSelection(true); p.selectVisible();
+  assert.equal(p.selected.length, rows.length); assert.ok(t.leave(p, 4));
+  const alias = uuid.replaceAll('-', '').toUpperCase();
+  t.A.snapshot = t.h.snapshot([{ ...rows[0], Id: alias }]); t.root.switchTab(1);
+  assert.ok(!t.data().includes('large-')); assert.ok(!t.data().includes(uuid));
+  const next = t.enter(); assert.deepEqual(Array.from(next.selected), [alias]);
+  assert.equal(next.canRemove(), true);
+});
 const favorite=(props={},scale=1)=>{const f=render('Favorites',{all:structuredClone(items),visibleItems:structuredClone(items),preview:false,...props},scale);f.view.client=f.view.client||null;return f};
 for (const scale of [1, 2]) for (const height of [360, 800]) {
   test('favorites header and active filters use shared icons at ' + scale + 'x and ' + height + 'vp', () => {
