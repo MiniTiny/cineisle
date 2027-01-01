@@ -51,6 +51,7 @@ struct Actor {
   @State biographyLoading: boolean = false;
   @State authorizationFailed: boolean = false;
   @State readFailed: boolean = false;
+  @State private cacheNotice: boolean = false;
   @State message: string = '';
   @State private readReport: ReadErrorReport | undefined = undefined;
   @State private readVisit: number = 0;
@@ -174,17 +175,22 @@ struct Actor {
   private resumeRefresh(): void {
     if (this.client && this.canRecover(this.revision, this.client)) { this.refresh(); }
   }
+  private clearBiography(): void {
+    this.overview = ''; this.overviewExpanded = false;
+    this.detailLoaded = false;
+  }
   private clearContent(): void {
     ++this.actionRevision; ++this.tagEvidenceRevision;
     this.cancelPosition();
     this.returnCredit = '';
     this.firstCredit = 0;
-    this.detailLoaded = false;
+    this.clearBiography();
+    this.cacheNotice = false;
     this.worksReady = false; this.usingCachedWorks = false;
     this.peopleSource = undefined; this.peopleIndex = undefined;
     this.works = []; this.profile = undefined;
     this.publishCredits();
-    this.overview = ''; this.overviewExpanded = false; this.acknowledgementMessage = '';
+    this.acknowledgementMessage = '';
   }
   private clear(): void {
     this.resumePending = false;
@@ -197,7 +203,7 @@ struct Actor {
   private unavailable(): boolean {
     if (this.authorizationFailed || this.readFailed || this.resumePending) { return true; }
     // A route name alone cannot support profile actions while loading or after a failed read.
-    return !this.hasActorContent() && (this.busy || this.biographyLoading || this.readReport !== undefined);
+    return !this.hasActorContent() && (this.busy || this.biographyLoading || !!this.message || this.readReport !== undefined);
   }
   private current(revision: number): boolean { return revision === this.revision && this.client === AppService.client; }
   private canAct(): boolean { return this.visible && !this.unavailable() && !this.locked && this.client !== undefined && AppLock.permit() && this.client === AppService.client; }
@@ -305,6 +311,7 @@ struct Actor {
     const revision = this.revision;
     this.resumePending = false;
     this.readReport = undefined;
+    this.cacheNotice = false;
     this.busy = true; this.biographyLoading = true; this.acknowledgementMessage = ''; this.worksReady = false;
     // Only denied or invalid reads require both requests to succeed before showing partial content again.
     const recovering = this.authorizationFailed || this.readFailed;
@@ -314,9 +321,15 @@ struct Actor {
     this.works = []; this.describe(state);
     // A route label alone cannot establish a cached identity or lift an earlier rejection.
     const localProfile = this.usingCachedWorks && (this.works.length > 0 || this.profile !== undefined);
+    if (state?.offline && !localProfile) {
+      this.clearContent();
+      this.message = text('offline_detail_missing');
+      this.busy = false; this.biographyLoading = false;
+      return;
+    }
     if (state?.offline || (!recovering && localProfile && NetworkPolicy.cacheRequired())) {
-      this.overview = ''; this.overviewExpanded = false;
-      this.detailLoaded = false;
+      this.clearBiography();
+      this.cacheNotice = true;
       this.authorizationFailed = false; this.readFailed = false; this.message = ''; this.worksReady = true;
       this.busy = false; this.biographyLoading = false; this.acknowledgeWorks();
       this.resumePosition();
@@ -356,8 +369,10 @@ struct Actor {
           if (this.overview !== overview) { this.overviewExpanded = false; }
           this.overview = overview;
         }
-      } catch (e) { fail(e as Error); }
-      finally { if (this.current(revision)) { this.biographyLoading = false; } }
+      } catch (e) {
+        if (this.current(revision)) { this.clearBiography(); }
+        fail(e as Error);
+      } finally { if (this.current(revision)) { this.biographyLoading = false; } }
     };
     const credits = async (): Promise<void> => {
       const canLoadWorks = (): boolean => this.current(revision) && !rejected();
@@ -391,6 +406,7 @@ struct Actor {
         this.readReport = new ReadErrorReport(new ReadFailure(failure), ReadArea.Actor);
       }
       if (recovering && !rejected()) { this.clearContent(); }
+      else if (!rejected() && this.usingCachedWorks && this.works.length > 0) { this.cacheNotice = true; }
       return;
     }
     this.authorizationFailed = false; this.readFailed = false; this.message = '';
@@ -670,8 +686,10 @@ struct Actor {
   }
   private portraitPerson(): Person {
     const actor = this.profile?.person;
+    // A failed biography can still leave a confirmed portrait for the same person.
+    const preferDetail = this.detailLoaded || (this.readReport !== undefined && this.person.PrimaryImageTag !== undefined);
     if (actor && MediaIdentity.same(actor.Id, this.person.Id) &&
-      (!this.detailLoaded || (this.person.PrimaryImageTag === undefined && actor.PrimaryImageTag !== undefined))) {
+      (!preferDetail || (this.person.PrimaryImageTag === undefined && actor.PrimaryImageTag !== undefined))) {
       return actor;
     }
     return this.person;
@@ -725,7 +743,13 @@ struct Actor {
   }
   @Builder
   private filtersPanel() {
-      Column({ space: 12 }) {
+    Column({ space: 12 }) {
+      if (this.cacheNotice) {
+        ForEach([this.revision], (_revision: number) => {
+          BrandState({ label: $r('app.string.offline_cache'),
+            onDismiss: this.ownedAction(() => { this.cacheNotice = false; }) })
+        }, (revision: number) => String(revision) + '-' + String(this.readVisit))
+      }
       if (this.hasPortrait() && this.viewportWidth >= 600) {
         Row({ space: 16 }) {
           this.portraitImage(true)
