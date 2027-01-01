@@ -267,6 +267,106 @@ function trackConnections() {
   return { closed, restore: () => { http.createHttp = create; } };
 }
 
+async function openPendingSearch(tab) {
+  const form = setup({ standalone: false });
+  const { p, ui, redraw } = form;
+  Object.assign(p, { tab, mode: '', searchExpanded: false, search: '', searchQuery: '', searchType: '', discover: true });
+  const old = h.deferred(), next = h.deferred();
+  f.provider((_, url) => url.searchParams.has('searchTerm') ? next.promise : old.promise);
+  const loading = p.load();
+  await settle(); redraw();
+  click(button(ui, 'search_hint')); redraw();
+  return { ...form, old, next, loading };
+}
+
+for (const [tab, source] of [[1, 'home'], [2, 'directory'], [0, 'discovery']]) {
+  test('embedded search can replace pending ' + source, async check => {
+    const connections = trackConnections();
+    const { p, ui, redraw, input, old, next, loading } = await openPendingSearch(tab);
+    try {
+      const count = tab === 1 ? 3 : 1;
+      const empty = button(ui, 'search_action').attrs.enabled[0];
+      input().attrs.onChange[0](' South '); redraw();
+      const field = flat(ui.roots).find(n => n.type === 'Select');
+      const enabled = [button(ui, 'search_action').attrs.enabled[0], field.attrs.enabled[0]];
+      field.attrs.onSelect[0](1); redraw();
+      const before = [...connections.closed];
+      if (tab === 1) input().attrs.onSubmit[0]();
+      else click(button(ui, 'search_action'));
+      input().attrs.onSubmit[0]();
+      await settle();
+      const closed = [...connections.closed];
+      old.resolve(response({}, 401)); await loading; await settle();
+      const waiting = p.busy && !p.message && !p.browseError && !p.homeError;
+      next.resolve(success()); await settle();
+      check(() => {
+        assert.equal(empty, false);
+        assert.deepEqual(enabled, [true, true]);
+        assert.deepEqual(before, Array(count).fill(0));
+        assert.deepEqual(closed, [...Array(count).fill(1), 0]);
+        assert.equal(waiting, true);
+        assert.deepEqual(queries(), [...Array(count).fill(null), 'South']);
+        const request = f.requests().at(-1).url.searchParams;
+        assert.deepEqual(request.getAll('includeItemTypes'), ['Movie']);
+        assert.equal(request.get('startIndex'), '0');
+        assert.deepEqual(ids(p), ['fresh']); assert.equal(p.busy, false);
+        assert.deepEqual(Array.from(A.experience.snapshot().searches), ['South', 'Older']);
+      });
+    } finally {
+      old.resolve(fails()); next.resolve(fails()); connections.restore(); p.onPageHide();
+    }
+  });
+}
+
+test('embedded search leaves directory navigation intact when a draft is dismissed', async check => {
+  const { p, ui, input, redraw, old, loading } = await openPendingSearch(2);
+  input().attrs.onChange[0]('Unsent'); redraw();
+  flat(ui.roots).find(n => n.type === 'Select').attrs.onSelect[0](1);
+  const context = p.getUIContext(), layouts = new Set();
+  p.getUIContext = () => ({ ...context, getUIObserver: () => ({
+    on(name, fn) { assert.equal(name, 'didLayout'); layouts.add(fn); },
+    off(name, fn) { assert.equal(name, 'didLayout'); assert.ok(layouts.delete(fn)); }
+  }) });
+  click(button(ui, 'search_hint'));
+  old.resolve(response(page([f.view('cinema', 'movies')]))); await loading;
+  for (const fn of [...layouts]) fn();
+  check(() => {
+    assert.equal(p.searchExpanded, false); assert.equal(p.busy, false);
+    assert.deepEqual(Array.from(p.libraries, x => x.Id), ['cinema']);
+    assert.deepEqual(queries(), [null]);
+    assert.deepEqual(Array.from(A.experience.snapshot().searches), ['Older']);
+  });
+  p.onPageHide();
+});
+
+test('embedded search can reuse history during a directory read without clearing it', async check => {
+  const { p, ui, next, old, loading } = await openPendingSearch(2);
+  const clear = button(ui, 'search_clear_history').attrs.enabled[0];
+  click(flat(ui.roots).find(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'Older')); await settle();
+  next.resolve(success()); await settle();
+  old.resolve(response(page([f.view('stale', 'movies')]))); await loading;
+  check(() => {
+    assert.equal(clear, false); assert.deepEqual(queries(), [null, 'Older']);
+    assert.deepEqual(ids(p), ['fresh']); assert.equal(p.libraries.length, 0);
+  });
+  p.onPageHide();
+});
+
+for (const tab of [1, 2]) test('embedded search rejects a changed session during a pending read on tab ' + tab, async check => {
+  const { p, ui, input, redraw, old, next, loading } = await openPendingSearch(tab);
+  input().attrs.onChange[0]('Unsent'); redraw();
+  const submit = input().attrs.onSubmit[0];
+  A.client.session.token = 'renewed';
+  submit(); click(button(ui, 'search_action')); await settle();
+  old.resolve(response(page([]))); next.resolve(success()); await loading;
+  check(() => {
+    assert.equal(p.searchQuery, ''); assert.equal(p.mode, '');
+    assert.ok(queries().every(q => q === null));
+    assert.deepEqual(Array.from(A.experience.snapshot().searches), ['Older']);
+  });
+  p.onPageHide();
+});
+
 for (const stage of ['first', 'retry', 'append', 'embedded', 'embedded-retry']) {
   test('a new explicit query replaces an unfinished ' + stage + ' search only', async check => {
     const { ui, p, redraw, input } = setup({ standalone: !stage.startsWith('embedded') });
