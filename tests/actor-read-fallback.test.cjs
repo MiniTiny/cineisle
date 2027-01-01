@@ -31,6 +31,76 @@ function restored(p) {
   assert.equal(p.overview, 'New');
   assert.deepEqual(Array.from(p.shown(), item => item.Id), [work.Id]);
 }
+function indexedPerson(complete = false) {
+  const { CatalogPersonState } = h.load('model/Models.ts');
+  return Object.assign(new CatalogPersonState(), {
+    people: [{ ...person, Name: 'Local', Type: 'Actor' }], catalogComplete: complete
+  });
+}
+for (const first of ['biography', 'credits']) {
+  test('empty remote works keep scoped metadata when biography fails first or last: ' + first, async check => {
+    const p = setup(), late = h.deferred();
+    A.snapshot.personCache = indexedPerson();
+    A.experience.update(s => { s.follows = [{ id: person.Id, acknowledged: ['previous'] }]; });
+    const reply = isBio => isBio ? response({}, 503) : response(page([]));
+    f.provider(url => biography(url) === (first === 'biography') ? reply(biography(url)) : late.promise);
+    const pending = p.refresh(); await f.settle();
+    const interim = [p.canAct(), p.profile?.person.Name];
+    late.resolve(reply(first !== 'biography')); await pending;
+    check(() => {
+      assert.deepEqual(interim, [true, 'Local']);
+      assert.equal(p.canAct(), true); assert.equal(p.profile?.person.Name, 'Local');
+      assert.ok(p.readReport); assert.equal(p.worksReady, true); assert.equal(p.works.length, 0);
+      assert.deepEqual(Array.from(A.experience.snapshot().follows[0].acknowledged), ['previous']);
+      assert.equal(f.requests().length, 2);
+    });
+  });
+}
+test('empty credits use the current profile when a sync replaces the index during refresh', async check => {
+  const p = setup(), late = h.deferred();
+  A.snapshot.personCache = indexedPerson();
+  f.provider(url => biography(url) ? response({}, 503) : late.promise);
+  const pending = p.refresh(); await f.settle();
+  const replacement = indexedPerson();
+  replacement.people[0].Name = 'Updated';
+  A.snapshot.personCache = replacement;
+  late.resolve(response(page([]))); await pending;
+  check(() => {
+    assert.equal(p.canAct(), true); assert.equal(p.person.Name, 'Updated');
+    assert.equal(p.profile.person.Name, 'Updated'); assert.equal(f.requests().length, 2);
+  });
+});
+for (const mode of ['complete', 'disabled', 'removed', 'denied', 'invalid']) {
+  test('zero-credit actor respects profile access after ' + mode, async check => {
+    const p = setup(), late = h.deferred();
+    A.snapshot.personCache = indexedPerson(mode === 'complete');
+    if (mode === 'disabled') network.NetworkPolicy.publish({ ...new network.NetworkOptions(), autoCache: false });
+    f.provider(() => late.promise);
+    const pending = p.refresh(); await f.settle();
+    const before = p.canAct(), action = p.ownedAction(() => p.follow());
+    if (mode === 'removed') { A.snapshot.personCache = indexedPerson(true); action(); }
+    late.resolve(response({}, mode === 'denied' ? 403 : mode === 'invalid' ? 404 : 503)); await pending;
+    action();
+    check(() => {
+      assert.equal(before, !['complete', 'disabled'].includes(mode));
+      unavailable(p); assert.equal(p.authorizationFailed, mode === 'denied');
+      assert.equal(A.experience.snapshot().follows.length, 0); assert.equal(f.requests().length, 2);
+    });
+  });
+}
+test('following a preview acknowledges only the works actually received', async check => {
+  const p = setup(), late = h.deferred();
+  A.snapshot.personCache = indexedPerson();
+  f.provider(url => biography(url) ? response({}, 503) : late.promise);
+  const pending = p.refresh(); await f.settle(); p.follow();
+  const before = A.experience.snapshot().follows[0];
+  late.resolve(response(page([work]))); await pending;
+  check(() => {
+    assert.ok(before); assert.deepEqual(Array.from(before.acknowledged), []);
+    assert.deepEqual(Array.from(A.experience.snapshot().follows[0].acknowledged), [work.Id]);
+    assert.equal(p.profile.works.length, 1); assert.equal(p.shown()[0].Id, work.Id);
+  });
+});
 test('withdrawn person cannot use an old cast row or biography as an offline identity', async check => {
   const { CatalogPeople } = h.load('utils/CatalogPeople.ts');
   const p = setup(true), people = new CatalogPeople();
