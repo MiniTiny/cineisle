@@ -997,7 +997,7 @@ struct Accounts {
       Column({ space: 12 }) {
         Button({ type: ButtonType.Normal }) {
           Row({ space: 12 }) {
-            UserPortrait({ userId: account.userId, portraits: this.portraits })
+            UserPortrait({ userId: account.userId, portraits: this.portraits, allowImageDrag: false })
             Column({ space: 4 }) {
               Text(account.userName || $r('app.string.account_unnamed')).fontColor(this.palette.foreground)
                 .fontSize(18).fontWeight(FontWeight.Medium).width('100%')
@@ -1037,7 +1037,7 @@ struct Accounts {
             Row({ space: 12 }) {
               Row() {
                 Image($r('app.media.menu_server')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined))
-                  .width(22).height(22).accessibilityLevel('no')
+                  .width(22).height(22).draggable(false).accessibilityLevel('no')
               }.width(36).height(36).justifyContent(FlexAlign.Center).flexShrink(0).backgroundColor(this.palette.selected).borderRadius(12)
               Text(server.name || server.preferred).fontColor(this.palette.foreground).fontSize(16).fontWeight(FontWeight.Medium).layoutWeight(1)
             }.width('100%')

@@ -28,7 +28,8 @@ function compile(control = false, eager = false, hintControl = false) {
     assert.ok(builder.includes(fixed)); builder = builder.replace(fixed, old);
   }
   const input = ts.createSourceFile(path.join(root, 'ActorRowsProbe.ets'), `@Component struct ActorRowsProbe {
-    ${page.members.filter(n => ['profiles', 'actorSource', 'actorProfilesChanged', 'lastSyncedAt', 'actorQuery', 'actorOrder', 'followedOnly', 'actorIndexPresent', 'hasActorProfiles', 'browseVisit', 'actorRemovalAction', 'actorDescription', 'actorScroller', 'actorRow', 'actorFilterKey', 'openActor', 'browseAnchor'].includes(n.name?.getText(source))).map(n => n.getText(source)).join('\n')}
+    ${page.members.filter(n => ['profiles', 'actorSource', 'actorProfilesChanged', 'lastSyncedAt', 'actorQuery', 'actorOrder', 'followedOnly', 'actorIndexPresent', 'hasActorProfiles', 'browseVisit', 'actorRemovalAction', 'actorDescription', 'actorScroller', 'actorRow', 'actorFilterKey', 'openActor', 'actorPosition', 'personalVisit',
+      'browseAnchor', 'browseScroll', 'browseScrollStart'].includes(n.name?.getText(source))).map(n => n.getText(source)).join('\n')}
     @State busy: boolean = false;
     @State message: string = ''; @State cacheMessage: string = '';
     @State syncing: boolean = false; @State actorRemoving: boolean = false;

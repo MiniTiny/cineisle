@@ -13,6 +13,7 @@ export struct UserPortrait {
   @StorageLink('cineIsleLocked') @Watch('refresh') locked: boolean = true;
   @State private bitmap: image.PixelMap | undefined = undefined;
   // Both parents key rows by the list visit and user identity.
+  @Prop allowImageDrag: boolean = true;
   userId: string = '';
   portraits?: UserPortraits;
   private owner: JellyfinClient | undefined;
@@ -74,11 +75,11 @@ export struct UserPortrait {
   build() {
     Row() {
       if (this.bitmap) {
-        Image(this.bitmap).width(36).height(36).objectFit(ImageFit.Cover).accessibilityLevel('no')
+        Image(this.bitmap).draggable(this.allowImageDrag).width(36).height(36).objectFit(ImageFit.Cover).accessibilityLevel('no')
           .onError(() => this.reset())
       } else {
         Image($r('app.media.nav_user_active')).colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined))
-          .width(22).height(22).accessibilityLevel('no')
+          .width(22).height(22).draggable(this.allowImageDrag).accessibilityLevel('no')
       }
     }.width(36).height(36).justifyContent(FlexAlign.Center).flexShrink(0)
       .backgroundColor(this.palette.selected).borderRadius(12).clip(true).accessibilityLevel('no')

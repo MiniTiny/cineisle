@@ -64,6 +64,31 @@ function untouched(f) {
 function redraw(f) { f.roots.length = 0; f.view.initialRender(); }
 const press = (f, label) => button(f, label).attrs.onClick[0]();
 const add = { user: 'add_server_user', address: 'add_server_address', server: 'add_server' };
+for (const mode of ['user', 'server', 'manager']) {
+  test(mode + ' card images leave the hold with their own row', async () => {
+    const f = await page(mode);
+    for (const label of mode === 'manager' ? ['Cove', 'North'] : [title[mode]]) {
+      const images = flat(f.header(label).children).filter(n => n.type === 'Image');
+      assert.deepEqual(images.map(n => n.attrs.draggable?.[0]), [false]);
+      hold(f, label)();
+      const d = f.dialog();
+      assert.ok(d.message.includes(label));
+      d.choose(0);
+      await settle();
+      untouched(f);
+    }
+  });
+}
+for (const saved of [false, true]) {
+  test('decoded portrait preserves the drag policy of its caller, saved=' + saved, () => {
+    const f = render('UserPortrait', saved ? { allowImageDrag: false } : {});
+    f.view.bitmap = { release: async () => {} };
+    redraw(f);
+    const image = flat(f.roots).find(n => n.type === 'Image');
+    assert.ok(image.attrs.onError);
+    assert.equal(image.attrs.draggable[0], !saved);
+  });
+}
 for (const mode of ['user', 'address', 'server']) {
   for (const via of ['system', 'header']) test(mode + ' ' + via + ' back returns from form to its list before leaving settings', async () => {
     const f = await page(mode, via === 'system' ? 1 : 2);
