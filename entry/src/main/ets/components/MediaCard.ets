@@ -59,7 +59,7 @@ export struct MediaCard {
       Stack() {
         CachedImage({ imageId: posterTarget(this.item, this.wide).id, tag: posterTarget(this.item, this.wide).tag ?? '',
           backdrop: posterTarget(this.item, this.wide).backdrop, pixelWidth: this.wide ? PosterImagePolicy.largeWidthPx : PosterImagePolicy.mediumWidthPx,
-          label: this.item.Name, artworkDescription: this.artworkDescription() })
+          label: this.item.Name, artworkDescription: this.artworkDescription(), allowImageDrag: false })
           .width('100%').aspectRatio(this.wide ? 16 / 9 : 2 / 3)
         if (this.highlighted) {
           Column() {}
