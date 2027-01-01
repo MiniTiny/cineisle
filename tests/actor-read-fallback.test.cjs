@@ -31,6 +31,41 @@ function restored(p) {
   assert.equal(p.overview, 'New');
   assert.deepEqual(Array.from(p.shown(), item => item.Id), [work.Id]);
 }
+test('withdrawn person cannot use an old cast row or biography as an offline identity', async check => {
+  const { CatalogPeople } = h.load('utils/CatalogPeople.ts');
+  const p = setup(true), people = new CatalogPeople();
+  f.provider(url => ok(url, 'Prior')); await p.refresh();
+  people.applyPage([{ item: work, signature: 'a'.repeat(64) }]); people.remove(person.Id);
+  A.snapshot.personCache = people.snapshot([work.Id]);
+  A.experience.update(s => { s.offline = true; }); await p.refresh();
+  const blocked = [p.overview, p.detailLoaded, p.canAct(), p.worksReady, p.works.length, !!p.message, f.requests().length];
+  A.experience.update(s => { s.offline = false; });
+  f.provider(url => ok(url)); await p.retry();
+  check(() => {
+    assert.deepEqual(blocked, ['', false, false, false, 0, true, 1]);
+    restored(p); assert.equal(f.requests().length, 3);
+  });
+});
+for (const cached of [true, false]) {
+  test('failed biography drops previous text and expanded state, cached ' + cached, async check => {
+    const p = setup(cached);
+    f.provider(url => ok(url, 'Prior')); await p.refresh(); p.overviewExpanded = true;
+    f.provider(() => response({}, 503)); await p.refresh();
+    const partial = [p.overview, p.detailLoaded, p.overviewExpanded, p.canAct(), p.works.length, !!p.readReport];
+    f.provider(url => ok(url)); await p.retry();
+    check(() => {
+      assert.deepEqual(partial, ['', false, false, cached, cached ? 1 : 0, true]);
+      restored(p);
+    });
+  });
+}
+test('a late failed biography cannot erase a newer successful read', async check => {
+  const p = setup(true), late = h.deferred();
+  f.provider(() => late.promise); const pending = p.refresh(); await f.settle();
+  f.provider(url => ok(url)); await p.refresh(); p.overviewExpanded = true;
+  late.resolve(response({}, 503)); await pending;
+  check(() => { restored(p); assert.equal(p.overviewExpanded, true); assert.equal(p.readReport, undefined); });
+});
 for (const mode of ['automatic', 'manual']) {
   test(mode + ' offline actor keeps local works without stale biography or read error', async check => {
     const p = setup(true);

@@ -29,6 +29,47 @@ function draw(ui) {
 }
 const missing = retry => ({ follow: false, filters: false, empty: false, retry, cards: [] });
 const partial = cards => ({ follow: true, filters: true, empty: false, retry: true, cards });
+test('manual offline route without an account profile offers only retry until local credits appear', async check => {
+  const ui = form(), p = ui.view;
+  A.experience.update(s => { s.offline = true; });
+  await p.refresh();
+  const first = draw(ui);
+  p.follow(); await p.retry();
+  const repeated = draw(ui);
+  A.snapshot = h.snapshot([work]); await p.retry();
+  const recovered = draw(ui);
+  check(() => {
+    assert.deepEqual(first, missing(true)); assert.deepEqual(repeated, missing(true));
+    assert.equal(A.experience.snapshot().follows.length, 0); assert.equal(f.requests().length, 0);
+    assert.equal(recovered.follow, true); assert.deepEqual(recovered.cards, ['film']);
+    assert.equal(recovered.retry, undefined); assert.ok(button(ui, 'ok'));
+  });
+});
+for (const mode of ['manual', 'automatic', 'failure']) {
+  test(mode + ' cache notice belongs to one read and dismissal preserves works and retry', async check => {
+    const ui = form(2, true), p = ui.view;
+    f.provider(() => profile()); await p.refresh(); draw(ui);
+    const online = !!button(ui, 'ok');
+    if (mode === 'manual') A.experience.update(s => { s.offline = true; });
+    if (mode === 'automatic') network.NetworkPolicy.networkAvailable = () => false;
+    f.provider(() => unavailable());
+    try {
+      await p.refresh(); draw(ui);
+      const old = button(ui, 'ok')?.attrs.onClick[0];
+      await p.refresh(); old?.();
+      const before = draw(ui);
+      const close = button(ui, 'ok')?.attrs.onClick[0];
+      close?.();
+      const after = draw(ui);
+      check(() => {
+        assert.equal(online, false); assert.ok(old); assert.ok(close); assert.equal(button(ui, 'ok'), undefined);
+        assert.deepEqual(before.cards, ['film']); assert.equal(before.follow, true);
+        assert.equal(before.retry, mode === 'failure' ? true : undefined);
+        assert.deepEqual(after, before); assert.equal(f.requests().length, mode === 'failure' ? 3 : 1);
+      });
+    } finally { network.NetworkPolicy.networkAvailable = undefined; }
+  });
+}
 for (const scale of [1, 2]) for (const first of ['biography', 'credits']) {
   test('no profile actions or follow writes before or after two failures, first ' + first + ' at ' + scale, async check => {
     const ui = form(scale), p = ui.view, early = h.deferred(), late = h.deferred();
