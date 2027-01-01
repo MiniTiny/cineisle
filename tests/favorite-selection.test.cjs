@@ -492,6 +492,40 @@ for (const [initial, id, expected] of [[[], 'a', ['a']], [['a'], 'b', ['a', 'b']
     assert.deepEqual(selected(f), expected); assert.equal(f.view.selection, true); assert.equal(accountBytes(A.local), before);
   });
 }
+test('a standalone cached image preserves normal platform dragging', () => {
+  const f = render('CachedImage', { imageId: 'portrait', label: 'Portrait', locked: false });
+  const image = flat(f.roots).find(n => n.type === 'Image');
+  assert.equal(image.attrs.draggable[0], true);
+  assert.equal(image.attrs.accessibilityText[0], 'Portrait');
+});
+for (const wide of [false, true]) {
+  test('poster delegates touches to the card without disabling its controls, wide=' + wide, () => {
+    const calls = [];
+    const f = render('MediaCard', {
+      item: { Id: 'film', Name: 'Birch', Type: 'Movie', RunTimeTicks: 7000000000 },
+      wide, highlighted: true, locked: false,
+      onSelect: item => calls.push('open-' + item.Id),
+      onLongPress: item => calls.push('hold-' + item.Id),
+      onPlay: item => calls.push('play-' + item.Id)
+    });
+    const nodes = flat(f.roots);
+    const card = nodes.find(n => n.type === 'Column' && n.attrs.onClick);
+    const poster = nodes.find(n => n.type === '__Common__' && n.attrs.aspectRatio);
+    // Disable native image dragging on the image itself, including the placeholder.
+    const image = flat(poster.children).find(n => n.type === 'Image');
+    assert.equal(image.attrs.draggable[0], false);
+    assert.equal(image.attrs.accessibilityText[0], 'Birch');
+    assert.equal(card.attrs.hitTestBehavior, undefined);
+    f.gestures.find(g => g.type === 'LongPressGesture').callbacks.onAction();
+    card.attrs.onClick[0]();
+    const play = nodes.find(n => n.type === 'Button');
+    if (wide) {
+      assert.ok(play && !flat(poster.children).includes(play));
+      play.attrs.onClick[0]();
+    } else assert.equal(play, undefined);
+    assert.deepEqual(calls, wide ? ['hold-film', 'open-film', 'play-film'] : ['hold-film', 'open-film']);
+  });
+}
 test('actual MediaCard long press enters manage mode and does not navigate', () => {
   const f = form({ selection: false, selected: [] }); press(f, 'b')();
   assert.equal(f.view.selection, true); assert.deepEqual(selected(f), ['b']); assert.equal(f.events.some(e => e[0] === 'route'), false);

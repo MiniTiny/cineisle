@@ -17,6 +17,8 @@ export struct CachedImage {
   @Prop @Watch('reload') backdrop: boolean = false;
   @Prop @Watch('reload') pixelWidth: number = PosterImagePolicy.mediumWidthPx;
   @Prop reuseOfflineThumbnail: boolean = false;
+  // A draggable image takes precedence over a card's long press on API 10 and later.
+  @Prop allowImageDrag: boolean = true;
   @Prop placeholder: Resource = $r('app.media.poster_placeholder');
   @Prop radius: number = 8;
   @Prop label: string = '';
@@ -83,7 +85,7 @@ export struct CachedImage {
   }
 
   build() {
-    Image(this.source).alt(this.placeholder).width('100%').height('100%').objectFit(ImageFit.Cover).borderRadius(this.radius)
+    Image(this.source).alt(this.placeholder).draggable(this.allowImageDrag).width('100%').height('100%').objectFit(ImageFit.Cover).borderRadius(this.radius)
       .backgroundColor((this.amoled ? this.palette.amoledBackground : this.palette.surface))
       .accessibilityText(this.accessibleName())
       .accessibilityDescription(this.accessibleName() ? this.artworkDescription : '')
