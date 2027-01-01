@@ -27,7 +27,7 @@ export struct BrandHeader {
             .width(24).height(24).accessibilityLevel('no')
         }.width(44).height(44).padding(0).borderRadius(14)
           .backgroundColor(this.amoled ? this.palette.amoledBackground : this.palette.surface)
-          .enabled(this.available && this.sortAvailable).opacity(this.available && this.sortAvailable ? 1 : 0.5)
+          .enabled(this.sortAvailable).opacity(this.sortAvailable ? 1 : 0.5)
           .accessibilityText($r('app.string.library_sort')).accessibilityDescription($r('app.string.library_order'))
           .bindMenu(this.sortMenu)
       } else {
