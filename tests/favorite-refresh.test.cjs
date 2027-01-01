@@ -1155,6 +1155,68 @@ for (const action of ['hide', 'replace', 'dispose', 'lock']) {
     assert.equal(view.busy || view.pulling, false);
   });
 }
+for (const restore of [false, true]) {
+  for (const atStart of [true, false]) {
+    test('favorite edit releases only its unfinished refresh before the write settles, restore=' + restore +
+      ', first page=' + atStart, async () => {
+      const { view, client, local } = setup(true);
+      const late = h.deferred(), write = h.deferred(), sibling = h.deferred();
+      const target = restore ? movie(first) : movie(second);
+      if (restore) view.undoItems = [target];
+      if (!atStart) h.queue.push(page([movie(second)], 2));
+      h.queue.push(late.promise, sibling.promise, write.promise);
+      let stopped = false, otherDone = false;
+      const reading = view.refresh(true).then(() => { stopped = true; });
+      await settleGrid();
+      const other = client.items().then(result => { otherDone = true; return result; });
+      await settleGrid();
+      const pages = atStart ? ['0'] : ['0', '1'];
+      assert.deepEqual(offsets(), [...pages, null]);
+      assert.equal(view.pulling, true);
+      assert.equal(stopped, false);
+      const editing = view.batch([target], restore);
+      await settleGrid();
+      const during = { stopped, otherDone, busy: view.busy, editing: view.editing, pulling: view.pulling };
+      const request = h.requests.at(-1);
+      write.resolve(h.response({ IsFavorite: restore }));
+      await editing;
+      const saved = bytes(local), feedback = view.message;
+      // Cancellation must also retire the read's unlock callback, even when the platform ignores destroy().
+      view.locked = true; view.lockChanged();
+      view.locked = false; view.lockChanged();
+      await settleGrid();
+      late.resolve(atStart ? { responseCode: 401, result: '{}' } : page([movie('stale')], 2));
+      sibling.resolve(page([movie('sibling')]));
+      await reading;
+      assert.deepEqual(ids((await other).Items), ['sibling']);
+      assert.deepEqual(during, { stopped: true, otherDone: false, busy: true, editing: true, pulling: false });
+      assert.deepEqual(offsets(), [...pages, null, null]);
+      assert.equal(request.options.method, restore ? 'POST' : 'DELETE');
+      assert.ok(new URL(request.url).pathname.endsWith('/' + target.Id));
+      assert.equal(bytes(local), saved);
+      assert.equal(view.authorizationFailed, false);
+      assert.equal(view.message, feedback);
+      assert.equal(view.busy || view.pulling || view.editing, false);
+      assert.deepEqual(ids(view.all), restore ? [second, first] : []);
+      assert.deepEqual(ids(view.undoItems), restore ? [] : [second]);
+      assert.equal(A.experience.snapshot().pending.length, 0);
+    });
+  }
+}
+test('an empty edit cannot interrupt an existing favorites page or its commit', async () => {
+  const { view } = setup(true), late = h.deferred();
+  h.queue.push(page([movie(first)], 2), late.promise);
+  const reading = view.refresh();
+  await settleGrid();
+  await view.batch([], false); await view.batch([], true);
+  assert.equal(view.busy, true);
+  late.resolve(page([movie(second)], 2));
+  await reading;
+  assert.deepEqual(offsets(), ['0', '1']);
+  assert.deepEqual(ids(view.all), [first, second]);
+  assert.equal(view.preview, false);
+  assert.equal(disk().items.find(item => item.Id === first).UserData.IsFavorite, true);
+});
 test('hiding during shared version negotiation prevents the favorite GET but leaves negotiation usable', async () => {
   const { view, client, local, original } = setup(false);
   const gate = h.deferred();

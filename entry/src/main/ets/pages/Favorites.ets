@@ -878,8 +878,11 @@ struct Favorites {
   private async batch(items: MediaItem[], restore: boolean): Promise<void> {
     if (!this.canAct() || this.editing || !items.length) { return; }
     this.removalDialog.dismiss?.();
-    // Invalidate both page callbacks and the service's commit guard before the first write.
-    if (this.busy) { ++this.revision; }
+    // Retire the refresh before the first write so a cancelled page cannot commit or resume on unlock.
+    if (this.busy) {
+      ++this.revision;
+      this.cancelFavoriteRead();
+    }
     const revision = this.revision;
     const visit = this.readVisit;
     const owner = AppService.experience;
