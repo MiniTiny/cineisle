@@ -20,6 +20,17 @@ const ids = () => Array.from(A.snapshot.actors, r => r.person.Id).sort();
 const holds = f => f.gestures.filter(g => g.type === 'LongPressGesture');
 const openActor = f => flat(f.roots).find(n => n.type === 'Button' && n.attrs.accessibilityText?.[0] === 'Named actor');
 const routed = f => f.events.some(e => e[0] === 'route');
+test('actor portrait and chevron leave the entire row available for a hold', () => {
+  const f = form();
+  const images = flat(openActor(f).children).filter(n => n.type === 'Image');
+  assert.deepEqual(images.map(n => n.attrs.draggable?.[0]), [false, false]);
+  holds(f)[0].callbacks.onAction();
+  const d = lastDialog(f);
+  assert.equal(d.message.params[0], 'Named actor');
+  d.choose(0);
+  assert.deepEqual(ids(), ['a', 'b']);
+  assert.equal(routed(f), false);
+});
 for (const [width, height, scale] of [[320, 640, 1], [760, 280, 2]]) {
   test('actor summary supports tap and a non-repeating hold at ' + [width, height, scale].join('/'), async () => {
     const f = form({ viewportWidth: width, viewportHeight: height }, scale);

@@ -3334,7 +3334,7 @@ struct Index {
             Button({ type: ButtonType.Normal }) {
               Row({ space: 14 }) {
                 CachedImage({ imageId: actor.person.Id, tag: actor.person.PrimaryImageTag ?? '', pixelWidth: PosterImagePolicy.smallWidthPx,
-                  radius: 28, placeholder: $r('app.media.nav_user_active') }).width(56).height(56).flexShrink(0)
+                  radius: 28, allowImageDrag: false, placeholder: $r('app.media.nav_user_active') }).width(56).height(56).flexShrink(0)
                 Column({ space: 6 }) {
                   Text(actor.person.Name).fontColor(this.palette.foreground).fontSize(16).width('100%')
                   Text($r('app.string.actor_counts', actor.works.length, actor.watched, actor.unplayed))
@@ -3344,7 +3344,7 @@ struct Index {
                         .fontColor(this.palette.accent).fontSize(12).width('100%')
                   }
                 }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-                Image($r('app.media.menu_chevron')).matchTextDirection(true)
+                Image($r('app.media.menu_chevron')).matchTextDirection(true).draggable(false)
                   .colorFilter(this.palette.filter(this.palette.dynamic ? this.palette.accent : undefined))
                   .width(16).height(16).flexShrink(0).accessibilityLevel('no')
               }.width('100%').hitTestBehavior(HitTestMode.None)
