@@ -711,6 +711,13 @@ struct Index {
     };
   }
 
+  private librarySortAvailable(): boolean {
+    if (this.searchExpanded || this.browseError || this.libraryReport) { return false; }
+    // Only a read belonging to this library visit can be superseded by a sort change.
+    return !this.busy || (this.tab === MainTab.Library && this.mode === 'library' && !!this.parentId &&
+      this.libraryRead?.current() === true);
+  }
+
   private librarySortMenu(visit: number): MenuElement[] {
     const field = this.librarySortAction(visit, false);
     const order = this.librarySortAction(visit, true);
@@ -735,16 +742,17 @@ struct Index {
     const matches = captureSessionIdentity(client?.session, true);
     return (index: number): void => {
       if (!client || !matches(client.session) || !this.signedIn || visit !== this.browseVisit || !this.pageActionCurrent(this.generation, client) ||
-        store !== AppService.experience || this.tab !== MainTab.Library || this.searchExpanded || this.browseError ||
-        this.libraryReport || this.mode !== mode || this.parentId !== parent || this.collectionType !== type ||
+        store !== AppService.experience || this.tab !== MainTab.Library ||
+        this.mode !== mode || this.parentId !== parent || this.collectionType !== type ||
         (mode !== 'library' && mode !== 'offline-library')) { return; }
       this.changeLibrarySort(index, order);
     };
   }
 
   private async changeLibrarySort(index: number, order: boolean = false): Promise<void> {
-    if (this.busy || !Number.isInteger(index) || index < 0 || index >= (order ? 2 : librarySortFields.length)) { return; }
+    if (!this.librarySortAvailable() || !Number.isInteger(index) || index < 0 || index >= (order ? 2 : librarySortFields.length)) { return; }
     const sort = order ? this.librarySort : librarySortFields[index]; const descending = order ? index === 1 : this.libraryDescending;
+    if (this.busy && sort === this.librarySort && descending === this.libraryDescending) { return; }
     try {
       if (!AppService.experience) { throw new Error('cache_write_failed'); }
       AppService.experience.update((state: ExperienceState) => { state.librarySort = sort; state.libraryDescending = descending; });
@@ -2610,10 +2618,10 @@ struct Index {
     Column({ space: 12 }) {
       // BrandChoice owns its callback for the lifetime of the child. Recreate both on a new visit.
       ForEach([this.browseVisit], (visit: number) => {
-        BrandChoice({ label: $r('app.string.library_sort'), icon: $r('app.media.menu_sort'), available: !this.busy,
+        BrandChoice({ label: $r('app.string.library_sort'), icon: $r('app.media.menu_sort'), available: this.librarySortAvailable(),
           choices: librarySortChoices.map((choice: BrowseChoice): SelectOption => ({ value: text(choice.caption) })),
           selected: Math.max(0, librarySortFields.indexOf(this.librarySort)), onSelect: this.librarySortAction(visit, false) })
-        BrandChoice({ label: $r('app.string.library_order'), icon: $r('app.media.menu_sort'), available: !this.busy,
+        BrandChoice({ label: $r('app.string.library_order'), icon: $r('app.media.menu_sort'), available: this.librarySortAvailable(),
           choices: [{ value: text('sort_ascending') }, { value: text('sort_descending') }], selected: this.libraryDescending ? 1 : 0,
           onSelect: this.librarySortAction(visit, true) })
       }, (visit: number) => 'library-sort-' + visit.toString())
@@ -3647,7 +3655,7 @@ struct Index {
             } else if (this.mode === 'library' || this.mode === 'offline-library') {
               ForEach([this.browseVisit], (visit: number) => {
                 BrandHeader({ label: this.sectionTitle, searchable: true, onSearch: this.librarySearchAction(visit),
-                  sortMenu: this.librarySortMenu(visit), sortAvailable: !this.browseError && !this.libraryReport && !this.searchExpanded,
+                  sortMenu: this.librarySortMenu(visit), sortAvailable: this.librarySortAvailable(),
                   refreshable: true, available: !this.busy, onRefresh: () => this.load(), onBack: this.libraryBackAction(visit) })
               }, (visit: number) => 'library-header-' + visit.toString())
             } else {

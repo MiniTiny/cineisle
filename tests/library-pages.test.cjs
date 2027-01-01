@@ -587,6 +587,66 @@ function onlineGrid(client, extra = {}, scale = 1) {
 }
 const slice = (start, count, type = 'Movie') => Array.from({ length: count }, (_, i) => row('work-' + (start + i), type));
 const settlePage = async () => { for (let i = 0; i < 8; ++i) await tick(); };
+
+for (const append of [false, true]) test('sort can supersede a pending library ' + (append ? 'append' : 'first page'), async () => {
+  const c = h.activate(), old = h.deferred(), changing = h.deferred(), latest = h.deferred();
+  c.useServerVersion('10.10.0');
+  const { p, ui, redraw } = onlineGrid(c);
+  const toolbar = () => button(ui, 'library_sort').attrs;
+  const choices = () => flat(ui.roots).filter(n => n.type === 'Select').map(n => n.attrs);
+  if (append) {
+    h.queue.push(h.response(records(slice(0, 60), 121)));
+    await p.load(); p.browseFirst = 43; redraw();
+  }
+  const previous = toolbar().bindMenu[0];
+  h.queue.push(old.promise, changing.promise, latest.promise);
+  const pending = p.load(append);
+  await settlePage(); redraw();
+  assert.equal(toolbar().enabled[0], true);
+  assert.equal(button(ui, 'refresh').attrs.enabled[0], false);
+  assert.deepEqual(choices().map(x => x.enabled[0]), [true, true]);
+  const read = p.libraryRead, cancel = read.cancel;
+  let cancelled = 0;
+  read.cancel = () => { ++cancelled; cancel(); };
+  const menu = append ? previous : toolbar().bindMenu[0];
+  menu[3].action(); // Choosing the active field must not restart the read.
+  assert.equal(cancelled, 0);
+  menu[0].action(); await settlePage(); redraw();
+  assert.equal(cancelled, 1); assert.equal(read.current(), false);
+  assert.equal(p.browseFirst, 0); assert.deepEqual(ids(p), []);
+  menu[1].action(); // The menu for the replaced visit has expired.
+  choices()[1].onSelect[0](0); await settlePage();
+  const params = h.requests.slice(append ? 1 : 0).map(r => new URL(r.url).searchParams);
+  assert.deepEqual(params.map(q => ['startIndex', 'sortBy', 'sortOrder'].map(k => q.get(k))), [
+    [append ? '60' : '0', 'DateCreated', 'Descending'], ['0', 'SortName', 'Descending'], ['0', 'SortName', 'Ascending']
+  ]);
+  old.resolve(h.response(records([row('stale')]))); await pending;
+  assert.equal(p.busy, true); assert.deepEqual(ids(p), []);
+  latest.resolve(h.response(records([row('latest')]))); await settlePage();
+  changing.resolve({ responseCode: 401, result: '{}' }); await settlePage();
+  assert.deepEqual(ids(p), ['latest']); assert.equal(p.busy, false);
+  assert.equal(p.message, ''); assert.equal(A.client, c);
+  const saved = A.experience.snapshot();
+  assert.deepEqual([saved.librarySort, saved.libraryDescending], ['SortName', false]);
+});
+
+test('failed preference write keeps the pending library read alive', async () => {
+  const c = h.activate(), next = h.deferred(); c.useServerVersion('10.10.0');
+  const { p, ui, redraw } = onlineGrid(c);
+  h.queue.push(next.promise);
+  const loading = p.load(); await settlePage(); redraw();
+  const update = A.experience.update;
+  let attempts = 0;
+  try {
+    A.experience.update = () => { ++attempts; throw new Error('cache_write_failed'); };
+    flat(ui.roots).find(n => n.type === 'Select').attrs.onSelect[0](0);
+  } finally { A.experience.update = update; }
+  assert.equal(attempts, 1); assert.ok(p.message);
+  assert.equal(p.libraryRead.current(), true); assert.equal(p.librarySort, 'DateCreated');
+  next.resolve(h.response(records([row('original')]))); await loading;
+  assert.deepEqual(ids(p), ['original']); assert.equal(h.requests.length, 1);
+});
+
 for (const [version, collectionType, type, width, scale] of [
   ['10.8.13', 'movies', 'Movie', 360, 1], ['10.10.0', 'tvshows', 'Series', 760, 2],
   ['10.10.0', 'boxsets', 'BoxSet', 320, 1]
