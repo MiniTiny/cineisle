@@ -948,9 +948,17 @@ struct Index {
       if (current) { this.open(current); }
     };
   }
+  // A directory read survives draft edits, but a captured recovery button belongs to the form that rendered it.
+  private recoveryContext(): string {
+    return this.tab === MainTab.Library && !this.mode ? JSON.stringify([this.searchQuery, this.searchType]) : '';
+  }
+  private recoveryAction(version: number, client: JellyfinClient | undefined): () => boolean {
+    const allowed = client ? this.browseAction(version, client) : () => false;
+    const context = this.recoveryContext();
+    return () => allowed() && context === this.recoveryContext();
+  }
   private browseRetry(): () => void {
-    const client = AppService.client;
-    const allowed = client ? this.browseAction(this.generation, client) : () => false;
+    const allowed = this.recoveryAction(this.generation, AppService.client);
     return () => { if (allowed() && this.browseError && !this.busy) { this.load(); } };
   }
   private cancelSearchFocus(): void {
@@ -1062,8 +1070,7 @@ struct Index {
   }
 
   private libraryFailureAccess(version: number): () => boolean {
-    const client = this.sessionClient;
-    const allowed = client ? this.browseAction(version, client) : () => false;
+    const allowed = this.recoveryAction(version, this.sessionClient);
     const page = this.dataActionRevision;
     const report = this.libraryReport;
     return () => !!report && report === this.libraryReport && page === this.dataActionRevision &&
@@ -2592,11 +2599,11 @@ struct Index {
           ForEach([this.generation], (version: number) => {
             ReadErrorActions({ viewportWidth: this.viewportWidth, viewportHeight: this.viewportHeight,
               report: this.libraryReport, current: this.libraryFailureAccess(version), retry: () => { this.load(); } })
-          }, (version: number) => String(version) + '-' + String(this.dataActionRevision))
+          }, (version: number) => String(version) + '-' + String(this.dataActionRevision) + '-' + this.recoveryContext())
         } else if (this.browseError) {
           ForEach([this.generation], (version: number) => {
             BrandButton({ label: $r('app.string.retry'), icon: $r('app.media.menu_sync'), available: !this.busy, onSelect: this.browseRetry() })
-          }, (version: number) => String(version) + '-' + String(this.browseVisit))
+          }, (version: number) => String(version) + '-' + String(this.browseVisit) + '-' + this.recoveryContext())
         }
       }.width('100%').padding(20)
     }.width('100%').layoutWeight(1)

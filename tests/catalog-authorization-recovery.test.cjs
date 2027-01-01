@@ -103,6 +103,28 @@ for (const change of ['tab', 'mode', 'parent', 'person', 'query', 'type', 'sort'
   const r = setup('library'); await deny(r); const retry = button(r.ui, 'retry'), before = f.requests().length;
   invalidate(r, change); invoke(retry); await settle(); check(() => assert.equal(f.requests().length, before)); r.p.onPageHide();
 });
+for (const status of [403, 404]) for (const change of ['query', 'type']) {
+  test('root library renews its recovery action after ' + change + ' for ' + status, async check => {
+    const r = setup('library');
+    await deny(r, status);
+    const stale = button(r.ui, 'retry'), before = f.requests().length;
+    invalidate(r, change);
+    redraw(r);
+    const current = button(r.ui, 'retry');
+    f.provider((_phase, url) => success(r, url));
+    invoke(stale); await settle();
+    const afterStale = f.requests().length;
+    invoke(current); await settle();
+    const ids = Array.from(r.p.libraries, x => x.Id);
+    check(() => {
+      assert.equal(afterStale, before);
+      assert.equal(f.requests().length, before + 1);
+      assert.deepEqual(query(f.requests()[before]), query(f.requests()[0]));
+      assert.deepEqual(ids, ['movies']);
+    });
+    r.p.onPageHide();
+  });
+}
 test('actor captured recovery cannot request another person ID', async check => {
   const r = setup('actor-biography'); await deny(r); const retry = button(r.ui, 'retry'), before = f.requests().length; invalidate(r, 'person-id'); invoke(retry); await settle();
   check(() => assert.equal(f.requests().length, before)); r.p.onPageHide();

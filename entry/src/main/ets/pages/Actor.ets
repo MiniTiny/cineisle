@@ -20,7 +20,7 @@ import { CatalogPersonState, MediaItem, Person } from '../model/Models';
 import { ActorProfile, ActorTag, ExperienceState, actorDetailProfile, refreshActorWorkData, projectAccountItems, authorizationFailure, uniqueWorks } from '../utils/Experience';
 import { AppService } from '../service/AppService';
 import { AppLock } from '../service/AppLock';
-import { JellyfinClient } from '../service/JellyfinClient';
+import { ClientRead, JellyfinClient } from '../service/JellyfinClient';
 import { errorText, text } from '../utils/Strings';
 import { ReadFailure, mediaReadConnectionFailure } from '../utils/Failures';
 import { NetworkPolicy } from '../utils/NetworkOptions';
@@ -66,6 +66,7 @@ struct Actor {
   private peopleIndex: CatalogPeople | undefined = undefined;
   private actionRevision: number = 0;
   private tagEvidenceRevision: number = 0;
+  private cancelReads?: () => void;
   private client: JellyfinClient | undefined = undefined;
   private stopRemovals: (() => void) | undefined = undefined;
   private creditSource: MediaGridDataSource = new MediaGridDataSource();
@@ -134,7 +135,7 @@ struct Actor {
     ++this.readVisit;
     this.visible = false;
     ++this.tagEvidenceRevision;
-    ++this.revision;
+    this.invalidateReads();
     // Re-read a completed visit on return, leaving denied and failed requests for manual recovery.
     const completed = this.worksReady && !this.readReport;
     if ((this.busy || this.biographyLoading || completed) && !this.authorizationFailed && !this.readFailed) {
@@ -188,7 +189,8 @@ struct Actor {
   private clear(): void {
     this.resumePending = false;
     this.readReport = undefined;
-    ++this.revision; this.clearContent(); this.authorizationFailed = false; this.readFailed = false;
+    this.invalidateReads();
+    this.clearContent(); this.authorizationFailed = false; this.readFailed = false;
     this.biographyLoading = false; this.busy = false;
   }
   private hasActorContent(): boolean { return this.detailLoaded || this.works.length > 0; }
@@ -289,10 +291,18 @@ struct Actor {
       this.canRecover(revision, client) && !this.busy && !this.authorizationFailed && this.person.Id === id && !this.biographyLoading;
   }
 
+  private invalidateReads(): void {
+    ++this.revision;
+    const cancel = this.cancelReads;
+    this.cancelReads = undefined;
+    cancel?.();
+  }
+
   private async refresh(): Promise<void> {
     const client = this.client;
     if (!client || client !== AppService.client) { return; }
-    const revision = ++this.revision;
+    this.invalidateReads();
+    const revision = this.revision;
     this.resumePending = false;
     this.readReport = undefined;
     this.busy = true; this.biographyLoading = true; this.acknowledgementMessage = ''; this.worksReady = false;
@@ -323,9 +333,18 @@ struct Actor {
       if (rejected()) { this.clearContent(); this.readFailed = true; }
       this.message = errorText(error);
     };
+    // Each concurrent request needs its own cancel handle. Keep the other read alive for late authorization errors.
+    const current = (): boolean => this.current(revision);
+    const biographyRead: ClientRead = { current: current };
+    const creditsRead: ClientRead = { current: current };
+    const cancel = (): void => {
+      biographyRead.cancel?.();
+      creditsRead.cancel?.();
+    };
+    this.cancelReads = cancel;
     const biography = async (): Promise<void> => {
       try {
-        const item = await client.detail(this.person.Id);
+        const item = await client.detail(this.person.Id, undefined, biographyRead);
         if (this.current(revision) && !rejected()) {
           if (item.Type !== 'Person' || !MediaIdentity.same(item.Id, this.person.Id)) {
             throw new Error('api_response_invalid');
@@ -346,7 +365,7 @@ struct Actor {
         if (!this.works.length) {
           const works = await AppService.allItems([
             { key: 'PersonIds', value: this.person.Id }, { key: 'IncludeItemTypes', value: 'Movie,Series' }
-          ], undefined, canLoadWorks);
+          ], undefined, canLoadWorks, false, creditsRead);
           if (!canLoadWorks()) { return; }
           this.usingCachedWorks = false;
           this.works = works; this.describe();
@@ -360,7 +379,11 @@ struct Actor {
       } catch (e) { fail(e as Error); }
       finally { if (this.current(revision)) { this.busy = false; } }
     };
-    await Promise.all([biography(), credits()]);
+    try {
+      await Promise.all([biography(), credits()]);
+    } finally {
+      if (this.cancelReads === cancel) { this.cancelReads = undefined; }
+    }
     if (!this.current(revision)) { return; }
     if (failure) {
       this.cancelPosition();

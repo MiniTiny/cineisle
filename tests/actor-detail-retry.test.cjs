@@ -186,4 +186,96 @@ for (const change of ['hide', 'account', 'newer-request']) test('late retry data
   pending.resolve(response({ ...person, Type: 'Person', Overview: 'late private data', Items: [work], TotalRecordCount: 1 })); await first;
   check(() => { assert.equal(value.message, 'new owner feedback'); assert.equal(value.overview, 'new owner biography'); assert.equal(value.works.length, 0); });
 });
+for (const action of ['hide', 'dispose', 'replace']) {
+  test('actor ' + action + ' releases both reads while an unrelated request continues', async check => {
+    const c = client(), value = actor(c), old = h.deferred(), other = h.deferred(), next = h.deferred();
+    let done = false, otherDone = false, nextDone = false;
+    f.provider(url => url.pathname.endsWith('/other') ? other.promise : old.promise);
+    const unrelated = c.detail('other').then(item => { otherDone = true; return item; });
+    const first = value.refresh().then(() => { done = true; });
+    await f.settle();
+    assert.equal(f.requests().length, 3);
+    f.provider(() => next.promise);
+    if (action === 'hide') value.onPageHide();
+    if (action === 'dispose') value.aboutToDisappear();
+    const second = action === 'replace' ? value.refresh().then(() => { nextDone = true; }) : undefined;
+    await f.settle();
+    const early = { done, otherDone, nextDone, message: value.message };
+    old.resolve(response({}, 401));
+    await first;
+    other.resolve(response({ Id: 'other', Type: 'Movie', Name: 'Another movie' }));
+    const item = await unrelated;
+    if (second) {
+      next.resolve(response({ ...person, Type: 'Person', Overview: 'New visit', ...page([work]) }));
+      await second;
+    }
+    check(() => {
+      assert.deepEqual(early, { done: true, otherDone: false, nextDone: false, message: '' });
+      assert.equal(item.Id, 'other');
+      assert.equal(value.authorizationFailed, false);
+      assert.equal(value.message, '');
+      assert.equal(f.requests().length, second ? 5 : 3);
+      if (second) {
+        assert.equal(value.overview, 'New visit');
+        assert.deepEqual(Array.from(value.works, item => item.Id), ['movie-1']);
+      }
+    });
+  });
+}
+test('PIN leaves the current page active, hiding cancels page two and returning starts at zero', async check => {
+  const value = actor(client()), pending = h.deferred();
+  const starts = [];
+  let complete = false;
+  f.provider(url => {
+    if (url.pathname.endsWith('/person-1')) return success(url);
+    const start = url.searchParams.get('startIndex');
+    starts.push(start);
+    return start === '0' ? response(page([work], 3)) : pending.promise;
+  });
+  const first = value.refresh().then(() => { complete = true; });
+  await f.settle();
+  value.locked = true; value.lockChanged();
+  value.locked = false; value.lockChanged();
+  await f.settle();
+  assert.deepEqual(starts, ['0', '1']);
+  assert.equal(complete, false);
+  value.onPageHide();
+  await f.settle();
+  const released = complete;
+  f.provider(success);
+  value.onPageShow();
+  await f.settle();
+  pending.resolve(response(page([{ ...work, Id: 'stale' }], 3)));
+  await first;
+  // Contract expectations run after the action, when disposal has already cleared the page.
+  const { overview, message } = value;
+  const ids = Array.from(value.works, item => item.Id);
+  const offsets = f.requests().filter(r => r.url.pathname === '/jellyfin/Items')
+    .map(r => r.url.searchParams.get('startIndex'));
+  value.aboutToDisappear();
+  check(() => {
+    assert.equal(released, true);
+    assert.equal(f.requests().length, 5);
+    assert.deepEqual(offsets, ['0', '1', '0']);
+    assert.equal(overview, 'Recovered biography');
+    assert.deepEqual(ids, ['movie-1']);
+    assert.equal(message, '');
+  });
+});
+test('leaving during shared version negotiation suppresses both actor reads only', async check => {
+  const c = client('10.10.0', true), value = actor(c), version = h.deferred();
+  f.provider(url => url.pathname.endsWith('/System/Info/Public') ? version.promise :
+    response({ Id: 'other', Name: 'Other', Type: 'Movie' }));
+  const first = value.refresh(), other = c.detail('other');
+  await f.settle();
+  value.onPageHide();
+  version.resolve(response({ Id: 'server', ProductName: 'Jellyfin Server', Version: '10.10.0' }));
+  await first;
+  const item = await other;
+  check(() => {
+    assert.equal(item.Id, 'other');
+    assert.deepEqual(f.requests().map(r => r.url.pathname), ['/jellyfin/System/Info/Public', '/jellyfin/Items/other']);
+    assert.equal(value.message, '');
+  });
+});
 f.run(tests).catch(error => { console.error(error); process.exitCode = 1; });
