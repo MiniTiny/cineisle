@@ -1,7 +1,7 @@
 import { LengthMetrics } from '@ohos.arkui.node';
 import { UIContext } from '@ohos.arkui.UIContext';
 import { PosterImagePolicy } from '../utils/PosterOptions';
-import { AccountHomeRoute, AppRoutes, MainTab, SearchRoute, SyncRoute, storedTab, PersonalRoute, personalReturn, DetailNavigation } from '../utils/Navigation';
+import { AccountHomeRoute, AppRoutes, MainTab, SearchRoute, SyncRoute, storedTab, PersonalRoute, FavoriteTabVisit, FavoriteSelection, personalReturn, DetailNavigation } from '../utils/Navigation';
 import { MainNavigation } from '../components/MainNavigation';
 import { BrowseChoice, librarySortChoices, searchTypeChoices } from '../utils/Browse';
 import { actorOrders, ActorOrderChoice, defaultActorOrder } from '../utils/ActorOrder';
@@ -98,6 +98,7 @@ interface DetailPage {
 
 interface PersonalPage {
   route: PersonalRoute;
+  favorites?: FavoriteTabVisit;
   url: string;
   current: () => boolean;
 }
@@ -344,7 +345,7 @@ struct Index {
   private personalPage?: PersonalPage;
   private readonly personalTabs: Map<number, PersonalPage> = new Map<number, PersonalPage>();
 
-  private async openPersonal(url: string, previous?: PersonalRoute): Promise<void> {
+  private async openPersonal(url: string, previous?: PersonalRoute, selection?: FavoriteSelection): Promise<void> {
     const client = this.sessionClient;
     if (!client || client !== AppService.client || !this.discoveryVisible || this.locked || !AppLock.permit() ||
       (this.tab !== MainTab.Home && this.tab !== MainTab.More) || this.mode || this.searchExpanded ||
@@ -355,9 +356,13 @@ struct Index {
       anchor: previous?.anchor, steps: previous?.steps, offset: previous?.offset, series: previous?.series, cast: previous?.cast };
     const page: PersonalPage = { url: url, route: route, current: () => client === this.sessionClient &&
       client === AppService.client && matches(client.session) && store === AppService.experience };
+    if (url === AppRoutes.favorites) {
+      page.favorites = new FavoriteTabVisit(client, route, page.current, selection);
+    }
     this.personalPage = page;
     try { await router.pushUrl({ url: url, params: route }); }
     catch (e) {
+      page.favorites?.release();
       if (this.personalPage !== page) { return; }
       this.personalPage = undefined;
       if (page.current() && this.discoveryVisible && !this.locked && AppLock.permit()) { this.message = errorText(e as Error); }
@@ -366,6 +371,7 @@ struct Index {
 
   private returnFromPersonal(): boolean {
     const page = this.personalPage;
+    page?.favorites?.release();
     this.personalPage = undefined;
     if (!page || !page.current() || this.locked || !AppLock.permit() || !this.ready || !this.signedIn ||
       page.route.origin !== this.tab) { return false; }
@@ -1558,6 +1564,7 @@ struct Index {
     this.actorTab = undefined;
     this.browseTabs.forEach((tab: BrowseTab) => { tab.page?.stop?.(); });
     this.browseTabs.clear();
+    this.personalPage?.favorites?.release();
     this.personalPage = undefined;
     this.personalTabs.clear();
     this.detailPage = undefined;
@@ -1704,7 +1711,7 @@ struct Index {
     this.directoryTarget = directoryId;
     const personal = this.personalTabs.get(index);
     this.personalTabs.delete(index);
-    if (personal?.current()) { this.openPersonal(personal.url, personal.route); }
+    if (personal?.current()) { this.openPersonal(personal.url, personal.route, personal.favorites?.selection); }
   }
 
   private leaveLibrary(): void {

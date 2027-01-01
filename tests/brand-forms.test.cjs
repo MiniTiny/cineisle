@@ -62,7 +62,7 @@ function render(name,overrides={},scale=1){
   if(id.endsWith('/LockPolicy'))return require('./feature-regression.test.cjs').load('utils/LockPolicy.ts');
   if(id.endsWith('/CatalogPresentation'))return require('./feature-regression.test.cjs').load('utils/CatalogPresentation.ts');
   if(id.endsWith('/CatalogWork'))return {CatalogWork:overrides.catalogWork||{issue:'',cleanupFailed:()=>false}};
-  if(id.endsWith('/Navigation')){const e={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/utils/Navigation.ts','utf8'),{compilerOptions:options}).outputText,e);return e.exports;}
+  if(id.endsWith('/Navigation'))return require('./feature-regression.test.cjs').load('utils/Navigation.ts');
   if(id.endsWith('/SearchHistory')){const e={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/utils/SearchHistory.ts','utf8'),{compilerOptions:options}).outputText,e);return e.exports;}
   if(id.endsWith('/ActorThemeData'))return require('./feature-regression.test.cjs').load('utils/ActorThemeData.ts');
   if(id.endsWith('/CatalogText')||id.endsWith('/CatalogCaseData')){const file=id.endsWith('/CatalogText')?'CatalogText.ts':'CatalogCaseData.ts';const e={exports:{},require:c.require};vm.runInNewContext(ts.transpileModule(fs.readFileSync('entry/src/main/ets/utils/'+file,'utf8'),{compilerOptions:options}).outputText,e);return e.exports;}

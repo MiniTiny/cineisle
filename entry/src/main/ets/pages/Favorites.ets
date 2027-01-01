@@ -2,7 +2,7 @@ import { LengthMetrics } from '@ohos.arkui.node';
 import { ReadErrorActions } from '../components/ReadErrorActions';
 import { ReadArea, ReadErrorReport } from '../utils/ReadErrorReport';
 import { MediaIdentity } from '../utils/MediaIdentity';
-import { AppRoutes, SearchRoute, MainTab, PersonalRoute, PersonalReturn, personalRoute, ListAnchor, DetailNavigation, PersonalStep } from '../utils/Navigation';
+import { AppRoutes, SearchRoute, MainTab, PersonalRoute, PersonalReturn, FavoriteTabVisit, personalRoute, ListAnchor, DetailNavigation, PersonalStep } from '../utils/Navigation';
 import { MainNavigation } from '../components/MainNavigation';
 import { favoriteCategories, favoriteOrders, FavoriteChoice, defaultFavoriteCategory, defaultFavoriteOrder } from '../utils/FavoriteOptions';
 import { UiPalette } from '../utils/UiPalette';
@@ -91,6 +91,7 @@ struct Favorites {
   private searchOpening: boolean = false;
   @State searchRevision: number = 0;
   private personal?: PersonalRoute;
+  private tabVisit?: FavoriteTabVisit;
   @State private offlineTab: boolean = false;
   private appliedFilter: string = '';
   @State private appliedQuery: string = '';
@@ -116,6 +117,16 @@ struct Favorites {
     this.category = prefs.favoriteCategory; this.genre = prefs.favoriteGenre; this.query = prefs.favoriteQuery;
     this.unwatched = prefs.favoriteUnwatched; this.order = prefs.favoriteOrder;
     this.personal = personalRoute(router.getParams());
+    if (this.client && this.personal) {
+      this.tabVisit = FavoriteTabVisit.claim(this.client, this.personal);
+      const saved = this.tabVisit?.selection;
+      if (this.tabVisit) { this.tabVisit.selection = undefined; }
+      if (saved && AppLock.permit() && !this.locked && saved.filter === JSON.stringify(this.favoriteFilter(this.query))) {
+        // filter() reconciles these IDs against each preview and prunes missing rows on completion.
+        this.setSelection(true);
+        this.selected = saved.ids;
+      }
+    }
     const steps = this.personal?.steps;
     const detail = steps?.length === 1 && !steps[0].folder ? steps[0] : undefined;
     const anchor = detail?.anchor ?? this.personal?.anchor;
@@ -285,9 +296,16 @@ struct Favorites {
       const anchor: ListAnchor | undefined = position?.current() ?
         { ids: position.ids, filter: this.appliedFilter, offset: position.offset } : undefined;
       const result: PersonalReturn = { visit: page.visit, target: target, anchor: anchor };
+      if (this.tabVisit) {
+        this.tabVisit.selection = target !== page.origin && this.selection && !this.editing && this.canAct() ?
+          { filter: this.appliedFilter, ids: this.selected.slice() } : undefined;
+      }
       this.searchOpening = true;
       try { router.back({ url: AppRoutes.index, params: result }); }
-      catch (e) { this.searchOpening = false; this.message = errorText(e as Error); }
+      catch (e) {
+        if (this.tabVisit) { this.tabVisit.selection = undefined; }
+        this.searchOpening = false; this.message = errorText(e as Error);
+      }
     };
   }
 
@@ -383,6 +401,10 @@ struct Favorites {
     };
   }
 
+  private favoriteFilter(query: string): FavoriteFilter {
+    return { category: this.category, genre: this.genre, query: query, unwatched: this.unwatched, order: this.order };
+  }
+
   private filter(save: boolean = true, categoryChanged: boolean = false, prepared?: FavoriteIndex): void {
     const pending = save ? this.pendingQuery : undefined;
     if (pending) {
@@ -412,8 +434,7 @@ struct Favorites {
     }
     // A preview, removal or completed refresh can replace the index between keystrokes.
     if (!this.pendingQuery) { this.appliedQuery = this.query; }
-    const filter: FavoriteFilter = { category: this.category, genre: this.genre, query: this.appliedQuery,
-      unwatched: this.unwatched, order: this.order };
+    const filter = this.favoriteFilter(this.appliedQuery);
     const key = JSON.stringify(filter); const changed = key !== this.appliedFilter;
     if (save && changed) { this.invalidateSelection(); }
     this.appliedFilter = key;
