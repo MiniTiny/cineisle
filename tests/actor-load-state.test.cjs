@@ -29,6 +29,36 @@ function draw(ui) {
 }
 const missing = retry => ({ follow: false, filters: false, empty: false, retry, cards: [] });
 const partial = cards => ({ follow: true, filters: true, empty: false, retry: true, cards });
+for (const first of ['biography', 'credits']) {
+  test('an indexed actor is available before either response and survives two outages, first ' + first, async check => {
+    const ui = form(first === 'biography' ? 1 : 2), p = ui.view;
+    const { CatalogPersonState } = h.load('model/Models.ts');
+    A.snapshot.personCache = Object.assign(new CatalogPersonState(), {
+      people: [{ ...person, Type: 'Actor', Name: 'Indexed' }]
+    });
+    const early = h.deferred(), late = h.deferred();
+    f.provider(url => bio(url) === (first === 'biography') ? early.promise : late.promise);
+    const pending = p.refresh(); await f.settle();
+    const loading = draw(ui), name = p.person.Name, roles = !!button(ui, 'actor_roles');
+    const labels = flat(ui.roots).filter(n => n.type === 'Text').map(n => n.args[0]);
+    early.resolve(unavailable()); await f.settle();
+    const waiting = draw(ui); await p.retry();
+    late.resolve(unavailable()); await pending;
+    const failed = draw(ui), cached = !!button(ui, 'ok');
+    f.provider(url => bio(url) ? profile() : response(page([work]))); await p.retry();
+    const recovered = draw(ui);
+    check(() => {
+      assert.equal(name, 'Indexed'); assert.equal(roles, true);
+      assert.ok(labels.includes('app.string.loading')); assert.ok(!labels.includes('app.string.biography_loading'));
+      assert.deepEqual(loading, { ...partial([]), retry: undefined });
+      assert.deepEqual(waiting, { ...partial([]), retry: false });
+      assert.deepEqual(failed, partial([])); assert.equal(cached, true);
+      assert.deepEqual(recovered.cards, ['film']); assert.equal(recovered.retry, undefined);
+      assert.equal(p.overview, 'Biography'); assert.ok(!button(ui, 'ok'));
+      assert.equal(f.requests().length, 4);
+    });
+  });
+}
 test('manual offline route without an account profile offers only retry until local credits appear', async check => {
   const ui = form(), p = ui.view;
   A.experience.update(s => { s.offline = true; });

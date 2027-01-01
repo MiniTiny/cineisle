@@ -199,7 +199,13 @@ struct Actor {
     this.clearContent(); this.authorizationFailed = false; this.readFailed = false;
     this.biographyLoading = false; this.busy = false;
   }
-  private hasActorContent(): boolean { return this.detailLoaded || this.works.length > 0; }
+  private hasIndexedProfile(): boolean {
+    // An incomplete catalog can identify a person before any works are available.
+    return this.profile !== undefined && this.peopleSource !== undefined && this.peopleSource === AppService.snapshot.personCache;
+  }
+  private hasActorContent(): boolean {
+    return this.detailLoaded || this.works.length > 0 || this.hasIndexedProfile();
+  }
   private unavailable(): boolean {
     if (this.authorizationFailed || this.readFailed || this.resumePending) { return true; }
     // A route name alone cannot support profile actions while loading or after a failed read.
@@ -282,7 +288,7 @@ struct Actor {
     }
     this.followed = state?.follows.some((follow) => MediaIdentity.same(follow.id, this.person.Id)) ?? false;
     this.profile = actorDetailProfile(this.person.Id, this.works, state?.follows ?? [], this.peopleIndex);
-    if (this.peopleIndex && this.profile && (state?.offline || this.biographyLoading)) {
+    if (this.peopleIndex && this.profile && (state?.offline || this.biographyLoading || !this.detailLoaded)) {
       this.person = this.profile.person;
     }
     this.publishCredits();
@@ -320,7 +326,7 @@ struct Actor {
     this.usingCachedWorks = NetworkPolicy.cacheAllowed(state?.offline ?? false);
     this.works = []; this.describe(state);
     // A route label alone cannot establish a cached identity or lift an earlier rejection.
-    const localProfile = this.usingCachedWorks && (this.works.length > 0 || this.profile !== undefined);
+    const localProfile = this.usingCachedWorks && (this.works.length > 0 || this.hasIndexedProfile());
     if (state?.offline && !localProfile) {
       this.clearContent();
       this.message = text('offline_detail_missing');
@@ -382,8 +388,10 @@ struct Actor {
             { key: 'PersonIds', value: this.person.Id }, { key: 'IncludeItemTypes', value: 'Movie,Series' }
           ], undefined, canLoadWorks, false, creditsRead);
           if (!canLoadWorks()) { return; }
-          this.usingCachedWorks = false;
-          this.works = works; this.describe();
+          // An empty remote result does not invalidate an indexed person. Nonempty pages own their credits.
+          this.usingCachedWorks = this.usingCachedWorks && works.length === 0 && this.profile !== undefined;
+          this.works = works;
+          this.describe();
         }
         if (canLoadWorks()) {
           if (!this.usingCachedWorks) { this.removedWorks.clear(); }
@@ -406,7 +414,10 @@ struct Actor {
         this.readReport = new ReadErrorReport(new ReadFailure(failure), ReadArea.Actor);
       }
       if (recovering && !rejected()) { this.clearContent(); }
-      else if (!rejected() && this.usingCachedWorks && this.works.length > 0) { this.cacheNotice = true; }
+      else if (!rejected() && this.usingCachedWorks) {
+        if (this.peopleSource !== AppService.snapshot.personCache) { this.describe(); }
+        this.cacheNotice = this.works.length > 0 || (!this.detailLoaded && this.hasIndexedProfile());
+      }
       return;
     }
     this.authorizationFailed = false; this.readFailed = false; this.message = '';
@@ -714,7 +725,9 @@ struct Actor {
         BrandButton({ label: $r('app.string.actor_roles'), icon: $r('app.media.detail_film'), compact: true,
           onSelect: this.ownedAction(() => this.showRoles()) })
       }
-      if (this.biographyLoading) { BrandState({ label: $r('app.string.biography_loading'), loading: true }) }
+      if (this.biographyLoading) {
+        BrandState({ label: this.works.length ? $r('app.string.biography_loading') : $r('app.string.loading'), loading: true })
+      }
       if (this.overview.trim()) { this.biographyPanel() }
     }, (revision: number) => revision.toString())
   }
