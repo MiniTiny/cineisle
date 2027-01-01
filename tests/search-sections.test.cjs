@@ -18,9 +18,33 @@ test('every same-name identity keeps its server order through page admission', (
 for (const type of ['', 'Movie', 'Series', 'Episode']) test('server search type is query-scoped: ' + (type || 'all'), () => {
   const p = browseParams('search', ' Island ', '', '', 'DatePlayed', true, '', type);
   assert.equal(value(p, 'IncludeItemTypes'), type || 'Movie,Series,Episode');
-  assert.equal(value(p, 'SearchTerm'), 'Island'); assert.equal(value(p, 'SortBy'), 'SortName');
+  assert.equal(value(p, 'SearchTerm'), 'Island');
+  assert.equal(p.some(param => param.key === 'SortBy' || param.key === 'SortOrder'), false);
   assert.equal(value(browseParams('favorites', '', '', '', '', false, '', type), 'IncludeItemTypes'), 'Movie,Series,Episode');
 });
+for (const version of ['10.8.13', '10.10.0']) for (const type of ['', 'Episode']) {
+  test('search defers ordering to the server across a failed append and retry: ' + version + '/' + (type || 'all'), async () => {
+    const p = page({ librarySort: 'CommunityRating', libraryDescending: true, searchType: type });
+    AppService.client.useServerVersion(version);
+    const rows = Array.from({ length: 61 }, (_, i) =>
+      item('rank-' + i, type || ['Movie', 'Series', 'Episode'][i % 3], 'Island ' + String(100 - i).padStart(3, '0')));
+    h.queue.push(h.response({ Items: rows.slice(0, 60), TotalRecordCount: 61 }),
+      { responseCode: 503, result: '{}' }, h.response({ Items: rows.slice(60), TotalRecordCount: 61 }));
+    await p.load();
+    p.search = 'Unsubmitted';
+    await p.load(true);
+    assert.ok(p.message); assert.deepEqual(ids(p.items), ids(rows.slice(0, 60)));
+    await p.load(true);
+    assert.deepEqual(ids(p.items), ids(rows));
+    const queries = h.requests.map(r => new URL(r.url).searchParams);
+    assert.deepEqual(queries.map(q => q.get('startIndex')), ['0', '60', '60']);
+    for (const q of queries) {
+      assert.equal(q.has('sortBy'), false); assert.equal(q.has('sortOrder'), false);
+      assert.equal(q.get('searchTerm'), 'Island'); assert.equal(q.get('limit'), '60');
+      assert.deepEqual(q.getAll('includeItemTypes'), type ? ['Episode'] : ['Movie', 'Series', 'Episode']);
+    }
+  });
+}
 test('offline type and case-insensitive query filter the whole account cache', () => {
   const s = h.snapshot([item('m'), item('s', 'Series'), item('e', 'Episode'), item('other', 'Episode', 'Ocean')]);
   assert.deepEqual(ids(cachedItems(s, 'search', 'isLAND', '', '', 'SortName', false, 'Episode')), ['e']);
@@ -108,6 +132,7 @@ async function returning(searchOnly = false) {
   await tick(); assert.equal(writes, 1);
   p.onPageShow(); await tick();
   assert.equal(reads.length, 1);
+  assert.equal(reads[0].some(param => param.key === 'SortBy' || param.key === 'SortOrder'), false);
   const remove = async (failed = false) => {
     if (failed) { gate.reject(Error('denied')); await assert.rejects(deletion, /denied/); }
     else { gate.resolve(); await deletion; }

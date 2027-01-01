@@ -467,6 +467,10 @@ node tests/immersive-player-ui.test.cjs
 
 运行 `node tests/cached-search-order.test.cjs`。以 SQLite 的 `ORDER BY name COLLATE NOCASE DESC, itemId ASC` 和对应升序查询核对混合语言标题，检查同名作品的 ID 顺序不会随方向改变。对照六种排序字段的平局、不同 UUID 拼写、缺失值和零分。手动离线和 503 回退应一致，在线沿用服务端顺序。大目录按日期排序时检查只读取选中库内每部可见作品的日期一次。
 
+### 在线搜索排序
+
+运行 `node tests/search-sections.test.cjs`、`node tests/android-parity.test.cjs` 和 `node tests/browse-authorization-recovery.test.cjs`。选择与片名升序不同的服务端结果，检查全部类型和单一类型。首屏、续页、失败重试和详情返回复核均应省略 `sortBy`、`sortOrder`，保留已提交的词和所选类型。核对每组内相对顺序、原始偏移和跨页边界。更改媒体库排序后重复搜索，确认该偏好只作用于媒体库，收藏仍按名称升序请求。
+
 ### 离线搜索排序
 
 运行 `node tests/cached-search-order.test.cjs`，同时回归搜索分组、分页、缓存回退和媒体标识。按固定 Android 查询的 `ORDER BY c.name COLLATE NOCASE ASC, c.itemId ASC` 核对电影、剧集和单集各组内的卡片顺序。覆盖大小写平局、带重音标题、符号、补充平面字符、同名不同 UUID 及旧缓存标识。分别验证手动离线零请求、连接失败回退、在线顺序、类型筛选及超过 200 条的完整缓存结果。
